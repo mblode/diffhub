@@ -305,26 +305,6 @@ const parseDiffStats = (raw) => {
   return { deletions, files, insertions };
 };
 
-const splitPatchByFile = (patch) => {
-  const patches = {};
-  const headerPattern = /^diff --git a\/(.+?) b\/(.+)$/gm;
-  const entries = [];
-
-  let match = headerPattern.exec(patch);
-  while (match) {
-    entries.push({ file: match[2], start: match.index });
-    match = headerPattern.exec(patch);
-  }
-
-  for (const [index, entry] of entries.entries()) {
-    const nextStart = entries[index + 1]?.start ?? patch.length;
-    const filePatch = patch.slice(entry.start, nextStart).trimEnd();
-    patches[entry.file] = filePatch ? `${filePatch}\n` : "";
-  }
-
-  return patches;
-};
-
 const createSnapshotGeneration = (bootId, fingerprint, mergeBase) =>
   createHash("sha1").update(`${bootId}:${fingerprint}:${mergeBase}`).digest("hex");
 
@@ -428,7 +408,6 @@ const buildSnapshot = async (repoPath, explicitBaseBranch, mode, serverBootId) =
       createdAt,
       repoPath,
     },
-    patchByFile: splitPatchByFile(fullPatch),
   };
 };
 
