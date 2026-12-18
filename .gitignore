@@ -30,3 +30,6 @@ logs
 .claude/
 .cursor/
 .vscode/
+
+.stryker-tmp/
+reports/mutation/
