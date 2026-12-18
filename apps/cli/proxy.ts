@@ -1,14 +1,25 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-/**
- * Disable HTTP keep-alive to prevent spawn EBADF errors in standalone mode.
- *
- * There's a bug in Next.js standalone server where reusing HTTP connections
- * corrupts the file descriptor table, causing child process spawning to fail.
- * Forcing `Connection: close` ensures each request uses a fresh connection.
- */
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * The server only ever listens on 127.0.0.1 (`HOSTNAME` in bin/diffhub.mjs;
+ * there is no flag for another host), and dev runs at diffhub.localhost.
+ * Any other Host header means DNS rebinding: a page on evil.example whose name
+ * now resolves to 127.0.0.1 is same-origin with itself, so the Origin check
+ * below cannot see it. Checked on reads too, because /api/diff and /api/file
+ * would hand that page the repository's source.
+ */
+const isLoopbackHost = (host: string | null): boolean => {
+  if (!host) {
+    return false;
+  }
+  const name = host.startsWith("[") ? host.slice(0, host.indexOf("]") + 1) : host.split(":")[0];
+  return (
+    name === "localhost" || name.endsWith(".localhost") || name === "127.0.0.1" || name === "[::1]"
+  );
+};
 
 /**
  * The API changes the repo and the comment store, and the server listens on
@@ -34,7 +45,16 @@ const isCrossOriginWrite = (request: NextRequest): boolean => {
   }
 };
 
+/**
+ * Also disables HTTP keep-alive to prevent spawn EBADF errors in standalone
+ * mode: reusing HTTP connections in the Next.js standalone server corrupts the
+ * file descriptor table, so child process spawning fails. `Connection: close`
+ * gives each request a fresh connection.
+ */
 export const proxy = (request: NextRequest): NextResponse => {
+  if (!isLoopbackHost(request.headers.get("host"))) {
+    return NextResponse.json({ error: "Request refused: not a localhost host" }, { status: 403 });
+  }
   if (isCrossOriginWrite(request)) {
     return NextResponse.json({ error: "Cross-origin request refused" }, { status: 403 });
   }
