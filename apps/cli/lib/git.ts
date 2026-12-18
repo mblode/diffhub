@@ -948,6 +948,8 @@ export const getFileAtRef = (filePath: string, ref: string): Promise<string> => 
 
 /** Discard all uncommitted changes to a file (staged + working tree). */
 export const discardFile = async (file: string): Promise<void> => {
-  // restore --staged --worktree handles both staged and unstaged changes
-  await runGit(["restore", "--staged", "--worktree", "--", file]);
+  // restore --staged --worktree handles both staged and unstaged changes.
+  // :(literal) stops git reading the name as a glob: discarding "[a].txt"
+  // must not revert a.txt.
+  await runGit(["restore", "--staged", "--worktree", "--", `:(literal)${file}`]);
 };
