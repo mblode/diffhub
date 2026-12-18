@@ -1,7 +1,6 @@
 "use client";
 
 import type { CodeViewDiffItem } from "@pierre/diffs";
-import { processFile } from "@pierre/diffs";
 import type { CodeViewHandle } from "@pierre/diffs/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -19,6 +18,7 @@ import {
   createDiffItemAccumulator,
   takePendingItems,
 } from "./diffItemAccumulator";
+import { processGitPatchFile } from "./processGitPatchFile";
 import { streamGitPatchFiles } from "./streamGitPatchFiles";
 
 export type PatchLoadState = "idle" | "streaming" | "parsing" | "ready" | "error";
@@ -156,7 +156,7 @@ export const usePatchLoader = <T>({
 
       const appendFile = async (fileText: string): Promise<void> => {
         const cacheKey = `${cacheKeyPrefix}-0-${accumulator.items.length}`;
-        const fileDiff = processFile(fileText, { cacheKey, isGitDiff: true });
+        const fileDiff = processGitPatchFile(fileText, { cacheKey });
         if (fileDiff === undefined) {
           return;
         }

@@ -282,7 +282,7 @@ const splitGitLines = (output: string): string[] =>
     .map((line) => line.trim())
     .filter(Boolean);
 
-const parseDiffStats = (
+export const parseDiffStats = (
   raw: string,
 ): { files: DiffFileStat[]; insertions: number; deletions: number } => {
   const files: DiffFileStat[] = [];
@@ -468,14 +468,18 @@ const listUntrackedFiles = async (): Promise<string[]> => {
   return raw.split("\0").filter(Boolean);
 };
 
-const buildUntrackedStat = (file: string, patch: string): DiffFileStat => {
+export const buildUntrackedStat = (file: string, patch: string): DiffFileStat => {
   if (/^Binary files /m.test(patch)) {
     return { binary: true, changes: 0, deletions: 0, file, insertions: 0 };
   }
   let insertions = 0;
+  let inHunk = false;
   for (const line of patch.split("\n")) {
-    // Count added content lines; skip the "+++ b/file" header line.
-    if (line.startsWith("+") && !line.startsWith("+++")) {
+    // Count added lines inside hunks only. Matching "+++" to skip the header
+    // also skipped added content that starts with "++" (e.g. "++i;").
+    if (line.startsWith("@@")) {
+      inHunk = true;
+    } else if (inHunk && line.startsWith("+")) {
       insertions += 1;
     }
   }

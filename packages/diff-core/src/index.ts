@@ -3,6 +3,7 @@
 
 export * from "./stream/constants";
 export * from "./stream/gitPatchMetadata";
+export * from "./stream/processGitPatchFile";
 export * from "./stream/streamGitPatchFiles";
 export * from "./stream/diffItemAccumulator";
 export * from "./themes/diff-themes";
