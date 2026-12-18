@@ -1,8 +1,9 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isCommentSide } from "./comment-sides";
-import type { Comment, CommentTag } from "./comment-types";
-import { getFileAtRef, resolveHeadCommit } from "./git";
+import type { Comment, CommentAnchor, CommentTag } from "./comment-types";
+import { DEFAULT_DIFF_SCOPE, parseDiffScope, readFileAtSide, resolveScopeSides } from "./git";
+import type { DiffScope, DiffSideRef } from "./git";
 import { getGitDirectory } from "./git-paths";
 import { getConfiguredRepoPath } from "./repo-path";
 
@@ -21,6 +22,18 @@ const isCommentTag = (value: unknown): value is CommentTag =>
   value === "[nit]" ||
   value === "[question]";
 
+const isCommentAnchor = (value: unknown): value is CommentAnchor => {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const anchor = value as Record<string, unknown>;
+  return (
+    typeof anchor.scope === "string" &&
+    parseDiffScope(anchor.scope) !== null &&
+    (anchor.base === undefined || typeof anchor.base === "string")
+  );
+};
+
 const isComment = (value: unknown): value is Comment => {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -35,7 +48,8 @@ const isComment = (value: unknown): value is Comment => {
     typeof comment.lineNumber === "number" &&
     isCommentSide(comment.side) &&
     isCommentTag(comment.tag) &&
-    (comment.lineText === undefined || typeof comment.lineText === "string")
+    (comment.lineText === undefined || typeof comment.lineText === "string") &&
+    (comment.anchor === undefined || isCommentAnchor(comment.anchor))
   );
 };
 
@@ -81,24 +95,25 @@ const mutateComments = <T>(updater: (comments: Comment[]) => T): Promise<T> => {
 };
 
 // Comments follow GitHub's "outdated" model rather than re-anchoring: each
-// stores the text of its line, and once the line at that number differs or is
-// gone the comment is outdated. The new side (right) is the working tree and
-// the old side (left) is HEAD, so committing can outdate an old-side comment.
-type AnchorSource = (file: string, side: Comment["side"]) => Promise<string>;
+// stores the text of its line as the diff showed it, and once the line at that
+// number differs or is gone the comment is outdated. Which commit, index or
+// working tree a side shows depends on the diff scope (see resolveDiff in
+// git.ts), so a comment also stores the view it was made in, and the check
+// re-resolves that view now: the merge base moving or the working tree
+// changing still outdates it.
 
-const createAnchorSource = async (): Promise<AnchorSource> => {
-  const head = await resolveHeadCommit();
-  return (file, side) => {
-    if (side === "right") {
-      return getFileAtRef(file, "WORKING_TREE");
-    }
-    return head ? getFileAtRef(file, head) : Promise.resolve("");
-  };
-};
+/** Reads files from the sides of diff views, each (view, ref, file) at most once. */
+interface AnchorReader {
+  readLine: (
+    anchor: CommentAnchor,
+    comment: Pick<Comment, "file" | "lineNumber" | "side">,
+  ) => Promise<string | undefined>;
+  resolveAnchor: (scope: DiffScope) => Promise<CommentAnchor>;
+}
 
-// getFileAtRef returns "" for a missing file, so an empty file has no lines.
+// readFileAtSide returns "" for a missing file, so an empty file has no lines.
 const getLineText = (content: string, lineNumber: number): string | undefined => {
-  if (!content || lineNumber < 1) {
+  if (!content) {
     return undefined;
   }
   const lines = content.split("\n");
@@ -109,46 +124,102 @@ const getLineText = (content: string, lineNumber: number): string | undefined =>
   return line?.endsWith("\r") ? line.slice(0, -1) : line;
 };
 
-const readAnchorLine = async (
-  source: AnchorSource,
-  comment: Pick<Comment, "file" | "lineNumber" | "side">,
-): Promise<string | undefined> => {
-  // Line 0 is a file-level comment, with no line to anchor to.
-  if (comment.lineNumber < 1) {
-    return undefined;
-  }
-  return getLineText(await source(comment.file, comment.side), comment.lineNumber);
+const anchorKey = (anchor: CommentAnchor): string => `${anchor.scope}\0${anchor.base ?? ""}`;
+
+const createAnchorReader = (): AnchorReader => {
+  const sidesByView = new Map<string, ReturnType<typeof resolveScopeSides>>();
+  const filesByRef = new Map<string, Promise<string>>();
+
+  const getSides = (anchor: CommentAnchor) => {
+    const key = anchorKey(anchor);
+    let sides = sidesByView.get(key);
+    if (!sides) {
+      sides = resolveScopeSides(anchor.scope, anchor.base);
+      sidesByView.set(key, sides);
+    }
+    return sides;
+  };
+
+  const readFile = (file: string, ref: DiffSideRef): Promise<string> => {
+    const key = `${ref ?? ""}\0${file}`;
+    let content = filesByRef.get(key);
+    if (!content) {
+      content = readFileAtSide(file, ref);
+      filesByRef.set(key, content);
+    }
+    return content;
+  };
+
+  return {
+    async readLine(anchor, comment) {
+      // Line 0 is a file-level comment, with no line to anchor to.
+      if (comment.lineNumber < 1) {
+        return;
+      }
+      const sides = await getSides(anchor);
+      const ref = comment.side === "left" ? sides.left : sides.right;
+      return getLineText(await readFile(comment.file, ref), comment.lineNumber);
+    },
+    async resolveAnchor(scope) {
+      const anchor: CommentAnchor = { scope };
+      const sides = await getSides(anchor);
+      // Pin the base branch the view resolved, so later checks use the same one.
+      return sides.baseBranch === undefined ? anchor : { base: sides.baseBranch, scope };
+    },
+  };
 };
 
 /** Read comments and mark each one whose anchored line has changed as outdated. */
-export const listComments = async (): Promise<Comment[]> => {
+export const listComments = (): Promise<Comment[]> => {
   const comments = readComments();
-  if (comments.every((comment) => comment.lineText === undefined)) {
-    return comments.map((comment) => ({ ...comment, outdated: false }));
-  }
-  const source = await createAnchorSource();
+  const reader = createAnchorReader();
   return Promise.all(
     comments.map(async (comment) => {
-      // Comments with no stored line text are never outdated.
-      if (comment.lineText === undefined) {
+      // Comments without a stored line and view are never outdated.
+      if (comment.lineText === undefined || comment.anchor === undefined) {
         return { ...comment, outdated: false };
       }
-      const current = await readAnchorLine(source, comment);
-      return { ...comment, outdated: current !== comment.lineText };
+      try {
+        const current = await reader.readLine(comment.anchor, comment);
+        return { ...comment, outdated: current !== comment.lineText };
+      } catch {
+        // The view cannot be resolved now (say its base branch is gone), so
+        // there is nothing to compare against.
+        return { ...comment, outdated: false };
+      }
     }),
   );
 };
 
+interface CommentView {
+  /** The diff scope the comment was made in; /api/diff's default when omitted. */
+  scope?: DiffScope;
+}
+
 export const addComment = async (
-  data: Omit<Comment, "id" | "createdAt" | "lineText" | "outdated">,
+  data: Omit<Comment, "id" | "createdAt" | "lineText" | "anchor" | "outdated">,
+  view: CommentView = {},
 ): Promise<Comment> => {
-  const lineText = await readAnchorLine(await createAnchorSource(), data);
+  let anchored: Pick<Comment, "anchor" | "lineText"> = {};
+  if (data.lineNumber >= 1) {
+    try {
+      const reader = createAnchorReader();
+      const anchor = await reader.resolveAnchor(view.scope ?? DEFAULT_DIFF_SCOPE);
+      const lineText = await reader.readLine(anchor, data);
+      if (lineText !== undefined) {
+        anchored = { anchor, lineText };
+      }
+    } catch {
+      // Not a git repository, or no base branch: store the comment without a
+      // line, which is never outdated.
+    }
+  }
   return mutateComments((comments) => {
     const comment: Comment = {
       ...data,
       createdAt: new Date().toISOString(),
       id: crypto.randomUUID(),
-      ...(lineText === undefined ? {} : { lineText }),
+      ...anchored,
     };
     comments.push(comment);
     return comment;

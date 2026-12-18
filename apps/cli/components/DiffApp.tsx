@@ -807,7 +807,14 @@ export const DiffApp = ({
       tag: CommentTag,
     ) => {
       const response = await fetch("/api/comments", {
-        body: JSON.stringify({ body, file, lineNumber, side: toCommentSide(side), tag }),
+        body: JSON.stringify({
+          body,
+          file,
+          lineNumber,
+          scope: diffModeRef.current,
+          side: toCommentSide(side),
+          tag,
+        }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });

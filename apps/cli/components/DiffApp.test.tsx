@@ -371,6 +371,9 @@ describe("DiffApp review flow", () => {
       body: "Investigate this diff",
       file: "src/b.ts",
       lineNumber: 12,
+      // The diff view the comment was made in, so the server reads the line
+      // from the same sides.
+      scope: "touched",
       side: "right",
       tag: "",
     });

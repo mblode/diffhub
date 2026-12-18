@@ -88,6 +88,28 @@ describe("/api/comments", () => {
     });
   });
 
+  it("rejects an unknown diff scope", async () => {
+    const response = await POST(
+      new Request("http://localhost/api/comments", {
+        body: JSON.stringify({
+          body: "Review this hunk",
+          file: "src/a.ts",
+          lineNumber: 12,
+          scope: "sideways",
+          side: "right",
+          tag: "",
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toStrictEqual({
+      error: "scope must be 'all', 'committed', 'staged', 'unstaged', or 'touched'",
+    });
+  });
+
   it("rejects line numbers that point nowhere", async () => {
     for (const lineNumber of [-1, 1.5]) {
       const response = await POST(

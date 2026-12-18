@@ -411,7 +411,7 @@ export const parseDiffScope = (value: string | null | undefined): DiffScope | nu
   return (DIFF_SCOPES as readonly string[]).includes(value) ? (value as DiffScope) : null;
 };
 
-const DEFAULT_SCOPE: DiffScope = "touched";
+export const DEFAULT_DIFF_SCOPE: DiffScope = "touched";
 const SCOPES_WITH_UNTRACKED: ReadonlySet<DiffScope> = new Set<DiffScope>(["all", "touched"]);
 
 interface ResolvedDiff {
@@ -647,7 +647,7 @@ const writeSnapshotToDisk = (
 
 const getDiffSnapshot = (
   base?: string,
-  scope: DiffScope = DEFAULT_SCOPE,
+  scope: DiffScope = DEFAULT_DIFF_SCOPE,
   whitespace?: WhitespaceMode,
   expectedGeneration?: string,
 ): Promise<DiffSnapshot> => {
@@ -772,7 +772,7 @@ interface StreamDiffPatchOptions {
 export const streamDiffPatch = async (
   options: StreamDiffPatchOptions = {},
 ): Promise<ReadableStream<Uint8Array>> => {
-  const { base, scope = DEFAULT_SCOPE, whitespace, signal } = options;
+  const { base, scope = DEFAULT_DIFF_SCOPE, whitespace, signal } = options;
 
   if (signal?.aborted) {
     throw new DOMException("Aborted", "AbortError");
@@ -922,7 +922,7 @@ export const primeGitSnapshots = async (): Promise<void> => {
   // Warm the default scope plus the committed (base-branch) view, which is the
   // other one most likely to be opened first.
   const results = await Promise.allSettled([
-    getDiffStats(undefined, DEFAULT_SCOPE),
+    getDiffStats(undefined, DEFAULT_DIFF_SCOPE),
     getDiffStats(undefined, "committed"),
   ]);
 
@@ -959,13 +959,70 @@ export const getFileAtRef = (filePath: string, ref: string): Promise<string> => 
 };
 
 /** The commit HEAD points at, or null in a repo with no commits yet. */
-export const resolveHeadCommit = async (): Promise<string | null> => {
+const resolveHeadCommit = async (): Promise<string | null> => {
   try {
     const head = await runGit(["rev-parse", "--verify", "--quiet", "HEAD"]);
     return head.trim() || null;
   } catch {
     return null;
   }
+};
+
+/**
+ * Where one side of a diff is read from: a commit SHA, the index, the working
+ * tree, or null when that side has no content (a repo with no commits yet).
+ */
+export type DiffSideRef = string | null;
+
+const INDEX_REF = "INDEX";
+const WORKING_TREE_REF = "WORKING_TREE";
+
+interface DiffScopeSides {
+  /** The base branch "all" and "committed" compare against; absent for the others. */
+  baseBranch?: string;
+  left: DiffSideRef;
+  right: DiffSideRef;
+}
+
+/**
+ * Resolve the refs each side of a scope's diff is read from, as of now. HEAD
+ * and the merge base come back as commit SHAs, so a later commit cannot change
+ * what a resolved side means. Mirrors {@link resolveDiff}.
+ */
+export const resolveScopeSides = async (
+  scope: DiffScope = DEFAULT_DIFF_SCOPE,
+  base?: string,
+): Promise<DiffScopeSides> => {
+  if (scope === "all" || scope === "committed") {
+    const baseBranch = base ?? process.env.DIFFHUB_BASE ?? (await getBaseBranch());
+    const mergeBase = await getMergeBase(baseBranch);
+    return {
+      baseBranch,
+      left: mergeBase,
+      right: scope === "committed" ? await resolveHeadCommit() : WORKING_TREE_REF,
+    };
+  }
+  if (scope === "unstaged") {
+    return { left: INDEX_REF, right: WORKING_TREE_REF };
+  }
+  const head = await resolveHeadCommit();
+  return { left: head, right: scope === "staged" ? INDEX_REF : WORKING_TREE_REF };
+};
+
+/** Read a file from one side of a diff; "" when it does not exist there. */
+export const readFileAtSide = async (filePath: string, ref: DiffSideRef): Promise<string> => {
+  if (ref === null) {
+    return "";
+  }
+  if (ref === INDEX_REF) {
+    // The index changes on every `git add`, so this is never cached.
+    try {
+      return await runGit(["show", `:${filePath}`]);
+    } catch {
+      return "";
+    }
+  }
+  return getFileAtRef(filePath, ref);
 };
 
 /** Discard all uncommitted changes to a file (staged + working tree). */
