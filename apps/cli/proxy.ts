@@ -35,6 +35,10 @@ const isCrossOriginWrite = (request: NextRequest): boolean => {
     return true;
   }
   const origin = request.headers.get("origin");
+  // Decision: a write with no Origin header is allowed. CLI and curl clients
+  // send none. Browsers always send Origin or Sec-Fetch-Site on cross-origin
+  // writes, so a web page cannot reach this branch. DNS rebinding is already
+  // refused by the loopback Host check in `proxy`.
   if (!origin) {
     return false;
   }

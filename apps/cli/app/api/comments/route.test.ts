@@ -27,7 +27,7 @@ describe("/api/comments", () => {
   });
 
   it("returns an empty list when no comment store exists", async () => {
-    const response = GET();
+    const response = await GET();
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toStrictEqual([]);
@@ -88,6 +88,28 @@ describe("/api/comments", () => {
     });
   });
 
+  it("rejects an unknown diff scope", async () => {
+    const response = await POST(
+      new Request("http://localhost/api/comments", {
+        body: JSON.stringify({
+          body: "Review this hunk",
+          file: "src/a.ts",
+          lineNumber: 12,
+          scope: "sideways",
+          side: "right",
+          tag: "",
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toStrictEqual({
+      error: "scope must be 'all', 'committed', 'staged', 'unstaged', or 'touched'",
+    });
+  });
+
   it("rejects line numbers that point nowhere", async () => {
     for (const lineNumber of [-1, 1.5]) {
       const response = await POST(
@@ -99,8 +121,9 @@ describe("/api/comments", () => {
       );
       expect(response.status).toBe(400);
     }
-    expect(GET().status).toBe(200);
-    await expect(GET().json()).resolves.toStrictEqual([]);
+    const listResponse = await GET();
+    expect(listResponse.status).toBe(200);
+    await expect(listResponse.json()).resolves.toStrictEqual([]);
   });
 
   it("requires an id to delete a comment", async () => {
@@ -130,7 +153,8 @@ describe("/api/comments", () => {
       expect(response.status).toBe(201);
     }
 
-    await expect(GET().json()).resolves.toHaveLength(2);
+    const beforeClear = await GET();
+    await expect(beforeClear.json()).resolves.toHaveLength(2);
 
     const response = await DELETE(
       new Request("http://localhost/api/comments?all=1", { method: "DELETE" }),
@@ -138,6 +162,7 @@ describe("/api/comments", () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toStrictEqual({ ok: true });
-    await expect(GET().json()).resolves.toStrictEqual([]);
+    const afterClear = await GET();
+    await expect(afterClear.json()).resolves.toStrictEqual([]);
   });
 });

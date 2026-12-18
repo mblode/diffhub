@@ -411,7 +411,7 @@ export const parseDiffScope = (value: string | null | undefined): DiffScope | nu
   return (DIFF_SCOPES as readonly string[]).includes(value) ? (value as DiffScope) : null;
 };
 
-const DEFAULT_SCOPE: DiffScope = "touched";
+export const DEFAULT_DIFF_SCOPE: DiffScope = "touched";
 const SCOPES_WITH_UNTRACKED: ReadonlySet<DiffScope> = new Set<DiffScope>(["all", "touched"]);
 
 interface ResolvedDiff {
@@ -489,7 +489,14 @@ export const buildUntrackedStat = (file: string, patch: string): DiffFileStat =>
 interface UntrackedDiff {
   files: DiffFileStat[];
   patchByFile: Map<string, string>;
+  skippedNestedRepos: string[];
 }
+
+const EMPTY_UNTRACKED_DIFF: UntrackedDiff = {
+  files: [],
+  patchByFile: new Map(),
+  skippedNestedRepos: [],
+};
 
 // Synthesise "new file" patches for untracked files by diffing each against
 // /dev/null. `--no-index` rewrites both header sides to the real path, so the
@@ -498,8 +505,17 @@ const getUntrackedDiff = async (): Promise<UntrackedDiff> => {
   const untrackedFiles = await listUntrackedFiles();
   const patchByFile = new Map<string, string>();
   const files: DiffFileStat[] = [];
+  const skippedNestedRepos: string[] = [];
 
   for (const file of untrackedFiles) {
+    // `ls-files --others` lists a nested repository (a folder with its own
+    // .git) as the folder with a trailing slash instead of its files. Its
+    // changes belong to that repository, so leave it out of this diff, but
+    // report it so the UI can say it was skipped.
+    if (file.endsWith("/")) {
+      skippedNestedRepos.push(file.slice(0, -1));
+      continue;
+    }
     const patch = await runGit(["diff", "--no-index", "-M", "--", NULL_DEVICE, file], {
       allowExitCodes: [1],
     });
@@ -511,7 +527,7 @@ const getUntrackedDiff = async (): Promise<UntrackedDiff> => {
     files.push(buildUntrackedStat(file, patch));
   }
 
-  return { files, patchByFile };
+  return { files, patchByFile, skippedNestedRepos };
 };
 
 interface SnapshotMetadata {
@@ -631,7 +647,7 @@ const writeSnapshotToDisk = (
 
 const getDiffSnapshot = (
   base?: string,
-  scope: DiffScope = DEFAULT_SCOPE,
+  scope: DiffScope = DEFAULT_DIFF_SCOPE,
   whitespace?: WhitespaceMode,
   expectedGeneration?: string,
 ): Promise<DiffSnapshot> => {
@@ -681,9 +697,7 @@ const getDiffSnapshot = (
         const [trackedPatch, rawSummary, untracked] = await Promise.all([
           runGit(["diff", "-M", ...rangeArgs]),
           runGit(["diff", "--numstat", "-z", "-M", ...rangeArgs]),
-          resolved.includeUntracked
-            ? getUntrackedDiff()
-            : Promise.resolve<UntrackedDiff>({ files: [], patchByFile: new Map() }),
+          resolved.includeUntracked ? getUntrackedDiff() : Promise.resolve(EMPTY_UNTRACKED_DIFF),
         ]);
 
         const fullPatch = untracked.patchByFile.size
@@ -711,6 +725,7 @@ const getDiffSnapshot = (
           generation,
           insertions,
           mergeBase: resolved.mergeBase,
+          skippedNestedRepos: untracked.skippedNestedRepos,
           metadata: {
             bootId: gitRuntimeState.serverBootId,
             createdAt,
@@ -757,7 +772,7 @@ interface StreamDiffPatchOptions {
 export const streamDiffPatch = async (
   options: StreamDiffPatchOptions = {},
 ): Promise<ReadableStream<Uint8Array>> => {
-  const { base, scope = DEFAULT_SCOPE, whitespace, signal } = options;
+  const { base, scope = DEFAULT_DIFF_SCOPE, whitespace, signal } = options;
 
   if (signal?.aborted) {
     throw new DOMException("Aborted", "AbortError");
@@ -880,6 +895,8 @@ interface DiffStatsResult {
   baseBranch: string;
   fingerprint: string;
   generation: string;
+  /** Nested repositories (folders with their own .git) left out of the diff. */
+  skippedNestedRepos: string[];
 }
 
 export const getDiffStats = async (
@@ -896,6 +913,8 @@ export const getDiffStats = async (
     fingerprint: snapshot.fingerprint,
     generation: snapshot.generation,
     insertions: snapshot.insertions,
+    // Snapshots written to disk before this field existed lack it.
+    skippedNestedRepos: snapshot.skippedNestedRepos ?? [],
   };
 };
 
@@ -903,7 +922,7 @@ export const primeGitSnapshots = async (): Promise<void> => {
   // Warm the default scope plus the committed (base-branch) view, which is the
   // other one most likely to be opened first.
   const results = await Promise.allSettled([
-    getDiffStats(undefined, DEFAULT_SCOPE),
+    getDiffStats(undefined, DEFAULT_DIFF_SCOPE),
     getDiffStats(undefined, "committed"),
   ]);
 
@@ -937,6 +956,73 @@ export const getFileAtRef = (filePath: string, ref: string): Promise<string> => 
       return "";
     }
   });
+};
+
+/** The commit HEAD points at, or null in a repo with no commits yet. */
+const resolveHeadCommit = async (): Promise<string | null> => {
+  try {
+    const head = await runGit(["rev-parse", "--verify", "--quiet", "HEAD"]);
+    return head.trim() || null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Where one side of a diff is read from: a commit SHA, the index, the working
+ * tree, or null when that side has no content (a repo with no commits yet).
+ */
+export type DiffSideRef = string | null;
+
+const INDEX_REF = "INDEX";
+const WORKING_TREE_REF = "WORKING_TREE";
+
+interface DiffScopeSides {
+  /** The base branch "all" and "committed" compare against; absent for the others. */
+  baseBranch?: string;
+  left: DiffSideRef;
+  right: DiffSideRef;
+}
+
+/**
+ * Resolve the refs each side of a scope's diff is read from, as of now. HEAD
+ * and the merge base come back as commit SHAs, so a later commit cannot change
+ * what a resolved side means. Mirrors {@link resolveDiff}.
+ */
+export const resolveScopeSides = async (
+  scope: DiffScope = DEFAULT_DIFF_SCOPE,
+  base?: string,
+): Promise<DiffScopeSides> => {
+  if (scope === "all" || scope === "committed") {
+    const baseBranch = base ?? process.env.DIFFHUB_BASE ?? (await getBaseBranch());
+    const mergeBase = await getMergeBase(baseBranch);
+    return {
+      baseBranch,
+      left: mergeBase,
+      right: scope === "committed" ? await resolveHeadCommit() : WORKING_TREE_REF,
+    };
+  }
+  if (scope === "unstaged") {
+    return { left: INDEX_REF, right: WORKING_TREE_REF };
+  }
+  const head = await resolveHeadCommit();
+  return { left: head, right: scope === "staged" ? INDEX_REF : WORKING_TREE_REF };
+};
+
+/** Read a file from one side of a diff; "" when it does not exist there. */
+export const readFileAtSide = async (filePath: string, ref: DiffSideRef): Promise<string> => {
+  if (ref === null) {
+    return "";
+  }
+  if (ref === INDEX_REF) {
+    // The index changes on every `git add`, so this is never cached.
+    try {
+      return await runGit(["show", `:${filePath}`]);
+    } catch {
+      return "";
+    }
+  }
+  return getFileAtRef(filePath, ref);
 };
 
 /** Discard all uncommitted changes to a file (staged + working tree). */

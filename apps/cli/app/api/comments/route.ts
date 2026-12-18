@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { parseCommentSide } from "@/lib/comment-sides";
-import { addComment, clearComments, deleteComment, readComments } from "@/lib/comments";
+import { addComment, clearComments, deleteComment, listComments } from "@/lib/comments";
 import type { CommentTag } from "@/lib/comments";
+import { parseDiffScope } from "@/lib/git";
 
 const VALID_TAGS = new Set<CommentTag>(["[must-fix]", "[suggestion]", "[nit]", "[question]", ""]);
 
-export const GET = () => {
+export const GET = async () => {
   try {
-    return NextResponse.json(readComments());
+    return NextResponse.json(await listComments());
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Internal server error" },
@@ -50,14 +51,28 @@ export const POST = async (request: Request) => {
     return NextResponse.json({ error: "invalid tag" }, { status: 400 });
   }
 
+  // The diff scope the comment was made in decides which commit, index or
+  // working tree each side's line text comes from. Omitted means /api/diff's
+  // default, which is what a client that sends no mode is looking at.
+  const scope = typeof data.scope === "string" ? parseDiffScope(data.scope) : null;
+  if (data.scope !== undefined && scope === null) {
+    return NextResponse.json(
+      { error: "scope must be 'all', 'committed', 'staged', 'unstaged', or 'touched'" },
+      { status: 400 },
+    );
+  }
+
   try {
-    const comment = await addComment({
-      body: data.body,
-      file: data.file,
-      lineNumber: data.lineNumber,
-      side,
-      tag: (data.tag ?? "") as CommentTag,
-    });
+    const comment = await addComment(
+      {
+        body: data.body,
+        file: data.file,
+        lineNumber: data.lineNumber,
+        side,
+        tag: (data.tag ?? "") as CommentTag,
+      },
+      { scope: scope ?? undefined },
+    );
     return NextResponse.json(comment, { status: 201 });
   } catch (error) {
     return NextResponse.json(

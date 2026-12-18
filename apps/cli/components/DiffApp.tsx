@@ -40,7 +40,11 @@ interface FilesData {
   baseBranch: string;
   fingerprint: string;
   generation: string;
+  /** Nested repositories (folders with their own .git) left out of the diff. */
+  skippedNestedRepos?: string[];
 }
+
+const NO_NESTED_REPOS: readonly string[] = [];
 
 interface DiffErrorResponse {
   error?: string;
@@ -120,7 +124,9 @@ const areFilesDataEqual = (previous: FilesData | null, next: FilesData): boolean
     previous.fingerprint !== next.fingerprint ||
     previous.generation !== next.generation ||
     previous.insertions !== next.insertions ||
-    previous.files.length !== next.files.length
+    previous.files.length !== next.files.length ||
+    (previous.skippedNestedRepos ?? NO_NESTED_REPOS).join("\0") !==
+      (next.skippedNestedRepos ?? NO_NESTED_REPOS).join("\0")
   ) {
     return false;
   }
@@ -152,6 +158,8 @@ const areCommentsEqual = (previous: readonly Comment[], next: readonly Comment[]
       comment.file === nextComment.file &&
       comment.id === nextComment.id &&
       comment.lineNumber === nextComment.lineNumber &&
+      comment.lineText === nextComment.lineText &&
+      comment.outdated === nextComment.outdated &&
       comment.side === nextComment.side &&
       comment.tag === nextComment.tag
     );
@@ -197,6 +205,27 @@ const getSyncNotice = (
   return null;
 };
 
+// Changes inside a nested repository belong to that repository, so the diff
+// leaves them out; say so rather than letting them vanish without a word.
+const NestedReposNotice = ({ repos }: { repos: readonly string[] }): React.JSX.Element | null => {
+  if (repos.length === 0) {
+    return null;
+  }
+  const label =
+    repos.length === 1
+      ? "Skipped a nested repository:"
+      : `Skipped ${repos.length} nested repositories:`;
+  return (
+    <div
+      role="note"
+      className="border-b border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground"
+    >
+      {label} <span className="font-mono text-foreground">{repos.join(", ")}</span>. Open{" "}
+      {repos.length === 1 ? "it" : "each one"} in DiffHub to review its changes.
+    </div>
+  );
+};
+
 const MainPanel = ({
   filesData,
   syncNotice,
@@ -218,13 +247,22 @@ const MainPanel = ({
   if (filesData === null) {
     return <Placeholder text="Loading diff…" pulse />;
   }
+  const nestedReposNotice = (
+    <NestedReposNotice repos={filesData.skippedNestedRepos ?? NO_NESTED_REPOS} />
+  );
   if (filesData.files.length === 0) {
-    return <Placeholder text="No changes" />;
+    return (
+      <>
+        {nestedReposNotice}
+        <Placeholder text="No changes" />
+      </>
+    );
   }
 
   return (
     <>
       {syncNotice && <SyncBanner notice={syncNotice} />}
+      {nestedReposNotice}
       <DiffViewer
         ref={diffViewerRef}
         reloadKey={reloadKey}
@@ -769,7 +807,14 @@ export const DiffApp = ({
       tag: CommentTag,
     ) => {
       const response = await fetch("/api/comments", {
-        body: JSON.stringify({ body, file, lineNumber, side: toCommentSide(side), tag }),
+        body: JSON.stringify({
+          body,
+          file,
+          lineNumber,
+          scope: diffModeRef.current,
+          side: toCommentSide(side),
+          tag,
+        }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
