@@ -66,7 +66,7 @@ Three options, in order of preference:
 CI (`.github/workflows/ci.yml`) runs changeset status, then:
 
 ```bash
-pnpm run lint && pnpm run check && pnpm run knip && pnpm run check-types && pnpm run test && pnpm run build
+pnpm run lint && pnpm run check && pnpm run knip && pnpm run check-types && pnpm run test && pnpm run build && pnpm --filter @diffhub/web run test:instant
 ```
 
 `pnpm run check` is the repo-wide read-only format check (`pnpm run fix` repairs it). `pnpm run knip` fails on any unused file, export or dependency; `knip.json` exempts only the vendored shadcn kits. For a viewer change, prove it in the real app:
@@ -77,7 +77,7 @@ node apps/cli/bin/diffhub.mjs serve --port 2099 --no-open --repo "$PWD"
 curl -s localhost:2099/api/files      # JSON file list; /api/diff streams text/plain
 ```
 
-There is no `pnpm run doctor`, `pnpm run verify`, or feature map. Gap: nothing scripts the build, serve, and API or browser check above, so UI behaviour (scroll anchoring, comments, themes) is proven only by the unit tests and by hand; `apps/web` has a Playwright `test:instant` that CI does not run.
+There is no `pnpm run doctor`, `pnpm run verify`, or feature map. Gap: nothing scripts the build, serve, and API or browser check above, so UI behaviour (scroll anchoring, comments, themes) is proven only by the unit tests and by hand; CI runs `apps/web`'s Playwright `test:instant` (browsers installed in CI; locally Chromium must already be there).
 
 <!-- BEGIN:turborepo-agent-rules -->
 

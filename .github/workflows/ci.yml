@@ -57,3 +57,11 @@ jobs:
 
       - name: Build
         run: pnpm run build
+
+      # Browser e2e for the marketing site (instant navigation, real 404s).
+      # It rebuilds with the testing API exposed, which `Build` leaves off.
+      - name: Install Chromium
+        run: pnpm --filter @diffhub/web exec playwright install --with-deps chromium
+
+      - name: E2E (web)
+        run: pnpm --filter @diffhub/web run test:instant
