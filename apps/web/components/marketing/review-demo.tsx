@@ -1,7 +1,16 @@
 "use client";
 
-import { DEFAULT_DIFF_THEMES, DEFAULT_DISPLAY_SETTINGS } from "@diffhub/diff-core";
-import type { DiffThemeSelection, DisplaySettings } from "@diffhub/diff-core";
+import {
+  DEFAULT_DIFF_THEMES,
+  DEFAULT_DISPLAY_SETTINGS,
+  formatReviewPrompt,
+} from "@diffhub/diff-core";
+import type {
+  DiffThemeSelection,
+  DisplaySettings,
+  ReviewComment,
+  ReviewSide,
+} from "@diffhub/diff-core";
 import { FileDiffHeader, StatusBar } from "@diffhub/diff-core/react";
 import {
   ArrowRightIcon,
@@ -26,8 +35,6 @@ import {
 import type { DiffLine, LineKind } from "@/components/marketing/review-demo-hunk";
 import { TrackedCta } from "@/components/tracked-cta";
 import { captureConversion } from "@/lib/conversion-events";
-import { formatReviewPrompt } from "@/lib/review-prompt";
-import type { ReviewComment, ReviewSide } from "@/lib/review-prompt";
 import { cn } from "@/lib/utils";
 
 /**

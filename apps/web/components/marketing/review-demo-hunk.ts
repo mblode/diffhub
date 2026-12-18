@@ -1,7 +1,7 @@
 /** The real hunk from mblode/diffhub #52 that the hero viewer replica renders. */
 
-export const FILE_DIR = "apps/cli/lib/";
-export const FILE_NAME = "export-comments.ts";
+const FILE_DIR = "apps/cli/lib/";
+const FILE_NAME = "export-comments.ts";
 export const FILE = `${FILE_DIR}${FILE_NAME}`;
 export const BRANCH = "fix/review-comment-side";
 export const PR_PATH = "/mblode/diffhub/pull/52";
@@ -9,7 +9,7 @@ export const PR_PATH = "/mblode/diffhub/pull/52";
 export type LineKind = "add" | "context" | "del";
 
 /** A run of source text and its Linear Dark colour; no colour is the theme's foreground. */
-export type Token = readonly [text: string, color?: string];
+type Token = readonly [text: string, color?: string];
 
 export interface DiffLine {
   kind: LineKind;

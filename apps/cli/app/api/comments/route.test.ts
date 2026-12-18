@@ -88,6 +88,21 @@ describe("/api/comments", () => {
     });
   });
 
+  it("rejects line numbers that point nowhere", async () => {
+    for (const lineNumber of [-1, 1.5]) {
+      const response = await POST(
+        new Request("http://localhost/api/comments", {
+          body: JSON.stringify({ body: "x", file: "src/a.ts", lineNumber, side: "right" }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        }),
+      );
+      expect(response.status).toBe(400);
+    }
+    expect(GET().status).toBe(200);
+    await expect(GET().json()).resolves.toStrictEqual([]);
+  });
+
   it("requires an id to delete a comment", async () => {
     const response = await DELETE(
       new Request("http://localhost/api/comments", { method: "DELETE" }),

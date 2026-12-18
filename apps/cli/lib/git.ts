@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDeferred } from "./deferred";
-import type { DiffFileStat } from "./diff-file-stat";
+import type { DiffFileStat } from "@diffhub/diff-core";
 import { resolveRepoFilePath } from "./git-paths";
 import { getConfiguredRepoPath, REPO_POINTER } from "./repo-path";
 
@@ -282,7 +282,7 @@ const splitGitLines = (output: string): string[] =>
     .map((line) => line.trim())
     .filter(Boolean);
 
-const parseDiffStats = (
+export const parseDiffStats = (
   raw: string,
 ): { files: DiffFileStat[]; insertions: number; deletions: number } => {
   const files: DiffFileStat[] = [];
@@ -351,26 +351,6 @@ const parseDiffStats = (
   return { deletions, files, insertions };
 };
 
-const splitPatchByFile = (patch: string): Map<string, string> => {
-  const patches = new Map<string, string>();
-  const headerPattern = /^diff --git a\/(.+?) b\/(.+)$/gm;
-  const entries: { file: string; start: number }[] = [];
-
-  let match = headerPattern.exec(patch);
-  while (match) {
-    entries.push({ file: match[2], start: match.index });
-    match = headerPattern.exec(patch);
-  }
-
-  for (const [index, entry] of entries.entries()) {
-    const nextStart = entries[index + 1]?.start ?? patch.length;
-    const filePatch = patch.slice(entry.start, nextStart).trimEnd();
-    patches.set(entry.file, filePatch ? `${filePatch}\n` : "");
-  }
-
-  return patches;
-};
-
 const getBaseBranch = (): Promise<string> => {
   const repoPath = getRepoPath();
   return cached(`baseBranch:${repoPath}`, 30_000, async () => {
@@ -401,16 +381,6 @@ const getMergeBase = (baseBranch: string): Promise<string> => {
     return mb.trim();
   });
 };
-
-interface DiffResult {
-  patch: string;
-  baseBranch: string;
-  fingerprint: string;
-  mergeBase: string;
-  branch: string;
-  generation: string;
-  reviewKey: string;
-}
 
 type WhitespaceMode = "ignore";
 
@@ -498,14 +468,18 @@ const listUntrackedFiles = async (): Promise<string[]> => {
   return raw.split("\0").filter(Boolean);
 };
 
-const buildUntrackedStat = (file: string, patch: string): DiffFileStat => {
+export const buildUntrackedStat = (file: string, patch: string): DiffFileStat => {
   if (/^Binary files /m.test(patch)) {
     return { binary: true, changes: 0, deletions: 0, file, insertions: 0 };
   }
   let insertions = 0;
+  let inHunk = false;
   for (const line of patch.split("\n")) {
-    // Count added content lines; skip the "+++ b/file" header line.
-    if (line.startsWith("+") && !line.startsWith("+++")) {
+    // Count added lines inside hunks only. Matching "+++" to skip the header
+    // also skipped added content that starts with "++" (e.g. "++i;").
+    if (line.startsWith("@@")) {
+      inHunk = true;
+    } else if (inHunk && line.startsWith("+")) {
       insertions += 1;
     }
   }
@@ -519,7 +493,7 @@ interface UntrackedDiff {
 
 // Synthesise "new file" patches for untracked files by diffing each against
 // /dev/null. `--no-index` rewrites both header sides to the real path, so the
-// output slots into splitPatchByFile/the stream parser like any added file.
+// output slots into the stream parser like any added file.
 const getUntrackedDiff = async (): Promise<UntrackedDiff> => {
   const untrackedFiles = await listUntrackedFiles();
   const patchByFile = new Map<string, string>();
@@ -550,20 +524,10 @@ interface DiffSnapshot extends DiffStatsResult {
   fullPatch: string;
   mergeBase: string;
   metadata: SnapshotMetadata;
-  patchByFile: Map<string, string>;
-}
-
-interface SerializedDiffSnapshot extends DiffStatsResult {
-  fullPatch: string;
-  mergeBase: string;
-  metadata: SnapshotMetadata;
-  patchByFile: Record<string, string>;
 }
 
 const createSnapshotGeneration = (bootId: string, fingerprint: string, mergeBase: string): string =>
   createHash("sha1").update(`${bootId}:${fingerprint}:${mergeBase}`).digest("hex");
-
-const createReviewKey = (patch: string): string => createHash("sha1").update(patch).digest("hex");
 
 const readSnapshotFromDisk = (
   repoPath: string,
@@ -579,7 +543,7 @@ const readSnapshotFromDisk = (
   const snapshotPath = getSnapshotCachePath(repoPath, base, scope, whitespace);
   try {
     const raw = readFileSync(snapshotPath, "utf-8");
-    const snapshot = JSON.parse(raw) as SerializedDiffSnapshot;
+    const snapshot = JSON.parse(raw) as DiffSnapshot;
     const ageMs = Date.now() - snapshot.metadata.createdAt;
     if (
       (expectedGeneration !== undefined && snapshot.generation !== expectedGeneration) ||
@@ -610,10 +574,7 @@ const readSnapshotFromDisk = (
         source: "disk",
       });
     }
-    return {
-      ...snapshot,
-      patchByFile: new Map(Object.entries(snapshot.patchByFile)),
-    };
+    return snapshot;
   } catch {
     return null;
   }
@@ -654,13 +615,9 @@ const writeSnapshotToDisk = (
     return;
   }
 
-  const serialized: SerializedDiffSnapshot = {
-    ...snapshot,
-    patchByFile: Object.fromEntries(snapshot.patchByFile),
-  };
   writeFileSync(
     getSnapshotCachePath(repoPath, base, scope, whitespace),
-    JSON.stringify(serialized),
+    JSON.stringify(snapshot),
     "utf-8",
   );
   if (isDebugLogging) {
@@ -759,7 +716,6 @@ const getDiffSnapshot = (
             createdAt,
             repoPath,
           },
-          patchByFile: new Map([...splitPatchByFile(trackedPatch), ...untracked.patchByFile]),
         };
 
         if (isDebugLogging) {
@@ -916,65 +872,6 @@ export const streamDiffPatch = async (
   });
 };
 
-export const getDiffForFile = async (
-  file: string,
-  base?: string,
-  scope?: DiffScope,
-  whitespace?: WhitespaceMode,
-  expectedGeneration?: string,
-): Promise<DiffResult> => {
-  const snapshot = await getDiffSnapshot(base, scope, whitespace, expectedGeneration);
-  const patch = snapshot.patchByFile.get(file) ?? "";
-  return {
-    baseBranch: snapshot.baseBranch,
-    branch: snapshot.branch,
-    fingerprint: snapshot.fingerprint,
-    generation: snapshot.generation,
-    mergeBase: snapshot.mergeBase,
-    patch,
-    reviewKey: createReviewKey(patch),
-  };
-};
-
-interface MultiFileDiffResult extends DiffStatsResult {
-  mergeBase: string;
-  patchByFile: Record<string, string>;
-  reviewKeyByFile: Record<string, string>;
-}
-
-export const getMultiFileDiff = async (
-  base?: string,
-  scope?: DiffScope,
-  whitespace?: WhitespaceMode,
-  expectedGeneration?: string,
-): Promise<MultiFileDiffResult> => {
-  const snapshot = await getDiffSnapshot(base, scope, whitespace, expectedGeneration);
-  const patchByFile = Object.fromEntries(snapshot.patchByFile);
-  const reviewKeyByFile = Object.fromEntries(
-    Object.entries(patchByFile).map(([file, patch]) => [file, createReviewKey(patch)]),
-  );
-
-  return {
-    baseBranch: snapshot.baseBranch,
-    branch: snapshot.branch,
-    deletions: snapshot.deletions,
-    files: snapshot.files,
-    fingerprint: snapshot.fingerprint,
-    generation: snapshot.generation,
-    insertions: snapshot.insertions,
-    mergeBase: snapshot.mergeBase,
-    patchByFile,
-    reviewKeyByFile,
-  };
-};
-
-export type { DiffFileStat } from "./diff-file-stat";
-export {
-  LARGE_FILE_CHANGES_THRESHOLD,
-  LARGE_FILE_PATCH_BYTES_THRESHOLD,
-  isLargeDiffFile,
-} from "./diff-file-stat";
-
 interface DiffStatsResult {
   files: DiffFileStat[];
   insertions: number;
@@ -1044,6 +941,8 @@ export const getFileAtRef = (filePath: string, ref: string): Promise<string> => 
 
 /** Discard all uncommitted changes to a file (staged + working tree). */
 export const discardFile = async (file: string): Promise<void> => {
-  // restore --staged --worktree handles both staged and unstaged changes
-  await runGit(["restore", "--staged", "--worktree", "--", file]);
+  // restore --staged --worktree handles both staged and unstaged changes.
+  // :(literal) stops git reading the name as a glob: discarding "[a].txt"
+  // must not revert a.txt.
+  await runGit(["restore", "--staged", "--worktree", "--", `:(literal)${file}`]);
 };

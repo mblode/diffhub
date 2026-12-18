@@ -1,0 +1,21 @@
+{
+  "$schema": "../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.stryker.config.ts"
+  },
+  "coverageAnalysis": "perTest",
+  "concurrency": 2,
+  "mutate": [
+    "lib/git.ts:279-353",
+    "lib/git.ts:401-488",
+    "lib/comments.ts",
+    "lib/comment-sides.ts",
+    "app/api/comments/route.ts"
+  ],
+  "reporters": ["clear-text", "progress"],
+  "tempDirName": ".stryker-tmp",
+  "timeoutMS": 60000,
+  "tsconfigFile": "stryker-no-tsconfig.json",
+  "plugins": ["./node_modules/@stryker-mutator/vitest-runner/dist/src/index.js"]
+}

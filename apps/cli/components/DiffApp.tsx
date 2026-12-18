@@ -10,7 +10,6 @@ import type { DiffViewerHandle } from "./DiffViewer";
 import { Button } from "@/components/ui/button";
 import { toCommentSide } from "@/lib/comment-sides";
 import type { Comment, CommentTag } from "@/lib/comment-types";
-import { exportCommentsAsPrompt } from "@/lib/export-comments";
 import { useLocalStorage } from "@/lib/use-local-storage";
 import { getRefreshStatusMeta } from "@/lib/watch-status";
 import type { WatchHealth } from "@/lib/watch-status";
@@ -22,6 +21,7 @@ import {
   DISPLAY_SETTINGS_KEY,
   normalizeDiffThemes,
   normalizeDisplaySettings,
+  formatReviewPrompt,
 } from "@diffhub/diff-core";
 
 const DIFF_THEME_KEY = "diffhub-diff-theme";
@@ -843,7 +843,7 @@ export const DiffApp = ({
   }, [comments]);
 
   const handleCopyComments = useCallback(async () => {
-    const text = exportCommentsAsPrompt(comments);
+    const text = formatReviewPrompt(comments);
     await navigator.clipboard.writeText(text);
     await handleClearComments();
   }, [comments, handleClearComments]);

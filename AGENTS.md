@@ -18,6 +18,7 @@ pnpm run lint:fix     # oxlint --fix via Turbo
 pnpm run format       # oxfmt --write via Turbo
 pnpm run check        # ultracite check (lint + format)
 pnpm run fix          # ultracite fix (lint + format --fix)
+pnpm run knip         # unused files, exports and dependencies
 ```
 
 Run all commands from the **monorepo root**. Do not `cd` into individual apps for routine tasks.
@@ -45,7 +46,6 @@ Each workspace has its own `AGENTS.md` with boundary rules specific to it: [`app
 
 - **No inner lockfile**: `apps/cli/package-lock.json` must not exist; only the root `pnpm-lock.yaml` is used. If a lockfile appears there, delete it and run `pnpm install` from root.
 - **Changesets gate PRs**: CI runs `pnpm exec changeset status --since origin/main`, so a PR that touches a workspace package (even its AGENTS.md) needs `pnpm exec changeset`, or `pnpm exec changeset add --empty` when nothing ships.
-- **`format:check` is not read-only in diff-core**: its script is `oxfmt .`, which rewrites files. Use `pnpm run check` for a read-only format check.
 - **CLI dev uses portless**: `pnpm run dev` in `apps/cli` serves at `https://diffhub.localhost`. The marketing site (`apps/web`) serves at `https://diffhub-web.localhost`.
 - **CLI uses standalone build**: `bin/diffhub.mjs` runs `.next/standalone/apps/cli/server.js` (not `next start`). Build it with `pnpm --filter diffhub run prepack`, which runs `next build` and then copies `.next/static/` and `public/` into `.next/standalone/`. `pnpm run build` alone leaves the CLI without static assets.
 - **Env for dev**: Set `DIFFHUB_REPO` in `apps/cli/.env.local` to point at a real git repo when developing. Without it, the diff API defaults to `process.cwd()`.
@@ -66,10 +66,10 @@ Three options, in order of preference:
 CI (`.github/workflows/ci.yml`) runs changeset status, then:
 
 ```bash
-pnpm run lint && pnpm run check-types && pnpm run test && pnpm run build
+pnpm run lint && pnpm run check && pnpm run knip && pnpm run check-types && pnpm run test && pnpm run build && pnpm --filter @diffhub/web run test:instant
 ```
 
-All four pass on `main` as of 27 Sep 2026. `pnpm run check` does not: `apps/cli/README.md` and `.captain/browser/report.md` are unformatted, and CI does not run it, so judge it by the files you touched. For a viewer change, prove it in the real app:
+`pnpm run check` is the repo-wide read-only format check (`pnpm run fix` repairs it). `pnpm run knip` fails on any unused file, export or dependency; `knip.json` exempts only the vendored shadcn kits. For a viewer change, prove it in the real app:
 
 ```bash
 pnpm --filter diffhub run prepack
@@ -77,7 +77,7 @@ node apps/cli/bin/diffhub.mjs serve --port 2099 --no-open --repo "$PWD"
 curl -s localhost:2099/api/files      # JSON file list; /api/diff streams text/plain
 ```
 
-There is no `pnpm run doctor`, `pnpm run verify`, or feature map. Gap: nothing scripts the build, serve, and API or browser check above, so UI behaviour (scroll anchoring, comments, themes) is proven only by the unit tests and by hand; `apps/web` has a Playwright `test:instant` that CI does not run.
+There is no `pnpm run doctor`, `pnpm run verify`, or feature map. Gap: nothing scripts the build, serve, and API or browser check above, so UI behaviour (scroll anchoring, comments, themes) is proven only by the unit tests and by hand; CI runs `apps/web`'s Playwright `test:instant` (browsers installed in CI; locally Chromium must already be there).
 
 <!-- BEGIN:turborepo-agent-rules -->
 

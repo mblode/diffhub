@@ -22,8 +22,16 @@ export const POST = async (request: Request) => {
   if (typeof data.file !== "string" || !data.file) {
     return NextResponse.json({ error: "file is required" }, { status: 400 });
   }
-  if (typeof data.lineNumber !== "number" || !Number.isFinite(data.lineNumber)) {
-    return NextResponse.json({ error: "lineNumber must be a number" }, { status: 400 });
+  // 0 is a file-level comment; a negative or fractional line points nowhere.
+  if (
+    typeof data.lineNumber !== "number" ||
+    !Number.isInteger(data.lineNumber) ||
+    data.lineNumber < 0
+  ) {
+    return NextResponse.json(
+      { error: "lineNumber must be a non-negative integer" },
+      { status: 400 },
+    );
   }
   if (typeof data.body !== "string" || !data.body) {
     return NextResponse.json({ error: "body is required" }, { status: 400 });
