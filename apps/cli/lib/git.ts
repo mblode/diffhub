@@ -489,7 +489,14 @@ export const buildUntrackedStat = (file: string, patch: string): DiffFileStat =>
 interface UntrackedDiff {
   files: DiffFileStat[];
   patchByFile: Map<string, string>;
+  skippedNestedRepos: string[];
 }
+
+const EMPTY_UNTRACKED_DIFF: UntrackedDiff = {
+  files: [],
+  patchByFile: new Map(),
+  skippedNestedRepos: [],
+};
 
 // Synthesise "new file" patches for untracked files by diffing each against
 // /dev/null. `--no-index` rewrites both header sides to the real path, so the
@@ -498,8 +505,17 @@ const getUntrackedDiff = async (): Promise<UntrackedDiff> => {
   const untrackedFiles = await listUntrackedFiles();
   const patchByFile = new Map<string, string>();
   const files: DiffFileStat[] = [];
+  const skippedNestedRepos: string[] = [];
 
   for (const file of untrackedFiles) {
+    // `ls-files --others` lists a nested repository (a folder with its own
+    // .git) as the folder with a trailing slash instead of its files. Its
+    // changes belong to that repository, so leave it out of this diff, but
+    // report it so the UI can say it was skipped.
+    if (file.endsWith("/")) {
+      skippedNestedRepos.push(file.slice(0, -1));
+      continue;
+    }
     const patch = await runGit(["diff", "--no-index", "-M", "--", NULL_DEVICE, file], {
       allowExitCodes: [1],
     });
@@ -511,7 +527,7 @@ const getUntrackedDiff = async (): Promise<UntrackedDiff> => {
     files.push(buildUntrackedStat(file, patch));
   }
 
-  return { files, patchByFile };
+  return { files, patchByFile, skippedNestedRepos };
 };
 
 interface SnapshotMetadata {
@@ -681,9 +697,7 @@ const getDiffSnapshot = (
         const [trackedPatch, rawSummary, untracked] = await Promise.all([
           runGit(["diff", "-M", ...rangeArgs]),
           runGit(["diff", "--numstat", "-z", "-M", ...rangeArgs]),
-          resolved.includeUntracked
-            ? getUntrackedDiff()
-            : Promise.resolve<UntrackedDiff>({ files: [], patchByFile: new Map() }),
+          resolved.includeUntracked ? getUntrackedDiff() : Promise.resolve(EMPTY_UNTRACKED_DIFF),
         ]);
 
         const fullPatch = untracked.patchByFile.size
@@ -711,6 +725,7 @@ const getDiffSnapshot = (
           generation,
           insertions,
           mergeBase: resolved.mergeBase,
+          skippedNestedRepos: untracked.skippedNestedRepos,
           metadata: {
             bootId: gitRuntimeState.serverBootId,
             createdAt,
@@ -880,6 +895,8 @@ interface DiffStatsResult {
   baseBranch: string;
   fingerprint: string;
   generation: string;
+  /** Nested repositories (folders with their own .git) left out of the diff. */
+  skippedNestedRepos: string[];
 }
 
 export const getDiffStats = async (
@@ -896,6 +913,8 @@ export const getDiffStats = async (
     fingerprint: snapshot.fingerprint,
     generation: snapshot.generation,
     insertions: snapshot.insertions,
+    // Snapshots written to disk before this field existed lack it.
+    skippedNestedRepos: snapshot.skippedNestedRepos ?? [],
   };
 };
 
@@ -937,6 +956,16 @@ export const getFileAtRef = (filePath: string, ref: string): Promise<string> => 
       return "";
     }
   });
+};
+
+/** The commit HEAD points at, or null in a repo with no commits yet. */
+export const resolveHeadCommit = async (): Promise<string | null> => {
+  try {
+    const head = await runGit(["rev-parse", "--verify", "--quiet", "HEAD"]);
+    return head.trim() || null;
+  } catch {
+    return null;
+  }
 };
 
 /** Discard all uncommitted changes to a file (staged + working tree). */

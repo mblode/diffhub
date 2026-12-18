@@ -344,7 +344,17 @@ const CommentDisplay = ({
             {comment.tag}
           </span>
         )}
-        <p className="flex-1 text-sm text-foreground leading-relaxed">{comment.body}</p>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm text-foreground leading-relaxed">{comment.body}</p>
+          {comment.outdated && comment.lineText !== undefined && (
+            <pre
+              className="mt-1.5 overflow-x-auto rounded bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground"
+              title="The line this comment was left on"
+            >
+              <code>{comment.lineText}</code>
+            </pre>
+          )}
+        </div>
         {/* Action buttons — hover-revealed */}
         <TooltipProvider delay={400}>
           <div className="flex shrink-0 items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
@@ -390,6 +400,14 @@ const CommentDisplay = ({
       {/* Footer strip */}
       <div className="border-t border-border/40 px-3 py-1 flex items-center gap-2 text-[10px] text-muted-foreground/60">
         <span>L{comment.lineNumber}</span>
+        {comment.outdated && (
+          <span
+            className="rounded border border-amber-500/30 bg-amber-500/10 px-1 text-amber-600 dark:text-amber-400"
+            title="The code on this line has changed since the comment was left"
+          >
+            Outdated
+          </span>
+        )}
         {comment.createdAt && (
           <>
             <span>·</span>

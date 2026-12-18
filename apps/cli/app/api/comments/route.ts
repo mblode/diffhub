@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { parseCommentSide } from "@/lib/comment-sides";
-import { addComment, clearComments, deleteComment, readComments } from "@/lib/comments";
+import { addComment, clearComments, deleteComment, listComments } from "@/lib/comments";
 import type { CommentTag } from "@/lib/comments";
 
 const VALID_TAGS = new Set<CommentTag>(["[must-fix]", "[suggestion]", "[nit]", "[question]", ""]);
 
-export const GET = () => {
+export const GET = async () => {
   try {
-    return NextResponse.json(readComments());
+    return NextResponse.json(await listComments());
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Internal server error" },

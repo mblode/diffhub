@@ -2,6 +2,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isCommentSide } from "./comment-sides";
 import type { Comment, CommentTag } from "./comment-types";
+import { getFileAtRef, resolveHeadCommit } from "./git";
 import { getGitDirectory } from "./git-paths";
 import { getConfiguredRepoPath } from "./repo-path";
 
@@ -33,7 +34,8 @@ const isComment = (value: unknown): value is Comment => {
     typeof comment.id === "string" &&
     typeof comment.lineNumber === "number" &&
     isCommentSide(comment.side) &&
-    isCommentTag(comment.tag)
+    isCommentTag(comment.tag) &&
+    (comment.lineText === undefined || typeof comment.lineText === "string")
   );
 };
 
@@ -54,7 +56,9 @@ export const readComments = (): Comment[] => {
 const saveComments = (comments: Comment[]): void => {
   const path = getCommentsPath();
   const tempPath = `${path}.tmp`;
-  writeFileSync(tempPath, JSON.stringify(comments, null, 2));
+  // `outdated` is worked out on read, never stored.
+  const stored = comments.map(({ outdated: _outdated, ...comment }) => comment);
+  writeFileSync(tempPath, JSON.stringify(stored, null, 2));
   renameSync(tempPath, path);
 };
 
@@ -76,16 +80,80 @@ const mutateComments = <T>(updater: (comments: Comment[]) => T): Promise<T> => {
   return nextMutation;
 };
 
-export const addComment = (data: Omit<Comment, "id" | "createdAt">): Promise<Comment> =>
-  mutateComments((comments) => {
+// Comments follow GitHub's "outdated" model rather than re-anchoring: each
+// stores the text of its line, and once the line at that number differs or is
+// gone the comment is outdated. The new side (right) is the working tree and
+// the old side (left) is HEAD, so committing can outdate an old-side comment.
+type AnchorSource = (file: string, side: Comment["side"]) => Promise<string>;
+
+const createAnchorSource = async (): Promise<AnchorSource> => {
+  const head = await resolveHeadCommit();
+  return (file, side) => {
+    if (side === "right") {
+      return getFileAtRef(file, "WORKING_TREE");
+    }
+    return head ? getFileAtRef(file, head) : Promise.resolve("");
+  };
+};
+
+// getFileAtRef returns "" for a missing file, so an empty file has no lines.
+const getLineText = (content: string, lineNumber: number): string | undefined => {
+  if (!content || lineNumber < 1) {
+    return undefined;
+  }
+  const lines = content.split("\n");
+  if (content.endsWith("\n")) {
+    lines.pop();
+  }
+  const line = lines[lineNumber - 1];
+  return line?.endsWith("\r") ? line.slice(0, -1) : line;
+};
+
+const readAnchorLine = async (
+  source: AnchorSource,
+  comment: Pick<Comment, "file" | "lineNumber" | "side">,
+): Promise<string | undefined> => {
+  // Line 0 is a file-level comment, with no line to anchor to.
+  if (comment.lineNumber < 1) {
+    return undefined;
+  }
+  return getLineText(await source(comment.file, comment.side), comment.lineNumber);
+};
+
+/** Read comments and mark each one whose anchored line has changed as outdated. */
+export const listComments = async (): Promise<Comment[]> => {
+  const comments = readComments();
+  if (comments.every((comment) => comment.lineText === undefined)) {
+    return comments.map((comment) => ({ ...comment, outdated: false }));
+  }
+  const source = await createAnchorSource();
+  return Promise.all(
+    comments.map(async (comment) => {
+      // Comments with no stored line text are never outdated.
+      if (comment.lineText === undefined) {
+        return { ...comment, outdated: false };
+      }
+      const current = await readAnchorLine(source, comment);
+      return { ...comment, outdated: current !== comment.lineText };
+    }),
+  );
+};
+
+export const addComment = async (
+  data: Omit<Comment, "id" | "createdAt" | "lineText" | "outdated">,
+): Promise<Comment> => {
+  const lineText = await readAnchorLine(await createAnchorSource(), data);
+  return mutateComments((comments) => {
     const comment: Comment = {
       ...data,
       createdAt: new Date().toISOString(),
       id: crypto.randomUUID(),
+      ...(lineText === undefined ? {} : { lineText }),
     };
     comments.push(comment);
     return comment;
   });
+};
 
 export const deleteComment = (id: string): Promise<void> =>
   mutateComments((comments) => {

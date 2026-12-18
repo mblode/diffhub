@@ -497,6 +497,64 @@ describe("DiffApp review flow", () => {
     expect(countFetchCalls(fetchMock, "/api/comments")).toBe(initialCommentsCalls + 1);
   });
 
+  it.each([
+    { files: filesPayload.files, label: "with other changes" },
+    { files: [], label: "when nothing else changed" },
+  ])("names the nested repositories left out of the diff $label", async ({ files }) => {
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = init?.method ?? "GET";
+
+      if (url.startsWith("/api/files")) {
+        return Promise.resolve(
+          jsonResponse({ ...filesPayload, files, skippedNestedRepos: ["vendor/lib", "tools"] }),
+        );
+      }
+      if (url.startsWith("/api/diff")) {
+        return Promise.resolve(diffResponse());
+      }
+      if (url === "/api/comments" && method === "GET") {
+        return Promise.resolve(jsonResponse([]));
+      }
+      return Promise.reject(new Error(`Unhandled fetch: ${method} ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DiffApp repoPath="/tmp/repo-under-test" />);
+
+    const notice = await screen.findByRole("note");
+    expect(notice.textContent).toContain("vendor/lib");
+    expect(notice.textContent).toContain("tools");
+    expect(notice.textContent).toMatch(/nested repositor/i);
+  });
+
+  it("shows no nested repository notice when none were skipped", async () => {
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = init?.method ?? "GET";
+
+      if (url.startsWith("/api/files")) {
+        return Promise.resolve(jsonResponse({ ...filesPayload, skippedNestedRepos: [] }));
+      }
+      if (url.startsWith("/api/diff")) {
+        return Promise.resolve(diffResponse());
+      }
+      if (url === "/api/comments" && method === "GET") {
+        return Promise.resolve(jsonResponse([]));
+      }
+      return Promise.reject(new Error(`Unhandled fetch: ${method} ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DiffApp repoPath="/tmp/repo-under-test" />);
+
+    await screen.findByText("feature/diff-review");
+    await waitFor(() => {
+      expect(countFetchCalls(fetchMock, "/api/diff")).toBe(1);
+    });
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+
   it("refetches via the R keyboard shortcut", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn<typeof fetch>((input, init) => {

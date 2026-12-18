@@ -9,6 +9,7 @@ interface DiffStatsPayload {
   fingerprint: string;
   generation: string;
   insertions: number;
+  skippedNestedRepos: string[];
 }
 
 const gitMock = vi.hoisted(() => ({
@@ -21,6 +22,7 @@ const gitMock = vi.hoisted(() => ({
       fingerprint: "fingerprint-1",
       generation: "generation-1",
       insertions: 0,
+      skippedNestedRepos: [],
     }),
   ),
   invalidateGitCache: vi.fn<() => void>(),

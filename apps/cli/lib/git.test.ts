@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -179,6 +179,30 @@ describe("streamDiffPatch", () => {
     // "unstaged" is tracked-only, so the untracked file must not appear.
     const unstaged = await readStream(await streamDiffPatch({ scope: "unstaged" }));
     expect(unstaged).not.toContain("fresh.txt");
+  });
+
+  // A subfolder with its own .git is left out of the diff, as before, but the
+  // stats name it so the UI can say so instead of dropping it silently.
+  it("lists nested repositories it leaves out of the diff", async () => {
+    const repoPath = createRepo();
+    mkdirSync(join(repoPath, "vendor", "lib"), { recursive: true });
+    runGit(join(repoPath, "vendor", "lib"), ["init"]);
+    writeFileSync(join(repoPath, "vendor", "lib", "inner.txt"), "inner\n", "utf-8");
+    writeFileSync(join(repoPath, "fresh.txt"), "brand new\n", "utf-8");
+    process.env.DIFFHUB_REPO = repoPath;
+    const { getDiffStats, streamDiffPatch } = await loadGitModule();
+
+    const touched = await getDiffStats(undefined, "touched");
+    expect(touched.skippedNestedRepos).toStrictEqual(["vendor/lib"]);
+    expect(touched.files.map((file) => file.file)).not.toContain("vendor/lib/");
+    expect(touched.files.map((file) => file.file)).toContain("fresh.txt");
+
+    const patch = await readStream(await streamDiffPatch({ scope: "touched" }));
+    expect(patch).not.toContain("inner");
+
+    // Tracked-only scopes never look at untracked folders.
+    const unstaged = await getDiffStats(undefined, "unstaged");
+    expect(unstaged.skippedNestedRepos).toStrictEqual([]);
   });
 
   it("drops whitespace-only changes when whitespace is 'ignore'", async () => {

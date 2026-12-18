@@ -27,7 +27,7 @@ describe("/api/comments", () => {
   });
 
   it("returns an empty list when no comment store exists", async () => {
-    const response = GET();
+    const response = await GET();
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toStrictEqual([]);
@@ -99,8 +99,9 @@ describe("/api/comments", () => {
       );
       expect(response.status).toBe(400);
     }
-    expect(GET().status).toBe(200);
-    await expect(GET().json()).resolves.toStrictEqual([]);
+    const listResponse = await GET();
+    expect(listResponse.status).toBe(200);
+    await expect(listResponse.json()).resolves.toStrictEqual([]);
   });
 
   it("requires an id to delete a comment", async () => {
@@ -130,7 +131,8 @@ describe("/api/comments", () => {
       expect(response.status).toBe(201);
     }
 
-    await expect(GET().json()).resolves.toHaveLength(2);
+    const beforeClear = await GET();
+    await expect(beforeClear.json()).resolves.toHaveLength(2);
 
     const response = await DELETE(
       new Request("http://localhost/api/comments?all=1", { method: "DELETE" }),
@@ -138,6 +140,7 @@ describe("/api/comments", () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toStrictEqual({ ok: true });
-    await expect(GET().json()).resolves.toStrictEqual([]);
+    const afterClear = await GET();
+    await expect(afterClear.json()).resolves.toStrictEqual([]);
   });
 });

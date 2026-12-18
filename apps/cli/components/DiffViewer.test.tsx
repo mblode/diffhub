@@ -290,4 +290,42 @@ describe("diff viewer rendering", () => {
 
     await expect(screen.findByText("Look here")).resolves.toBeTruthy();
   });
+
+  it("badges outdated comments and keeps their original line", async () => {
+    const props = makeProps(1);
+    const base = {
+      createdAt: "2026-04-15T00:00:00.000Z",
+      file: "src/file-0.ts",
+      side: "right" as const,
+      tag: "" as const,
+    };
+    render(
+      <DiffViewer
+        {...props}
+        comments={[
+          {
+            ...base,
+            body: "Stale note",
+            id: "comment-outdated",
+            lineNumber: 1,
+            lineText: "const answer = 41;",
+            outdated: true,
+          },
+          {
+            ...base,
+            body: "Fresh note",
+            id: "comment-current",
+            lineNumber: 1,
+            lineText: "new 0",
+            outdated: false,
+          },
+        ]}
+      />,
+    );
+
+    await screen.findByText("Stale note");
+    expect(screen.getAllByText("Outdated")).toHaveLength(1);
+    expect(screen.getByText("const answer = 41;")).toBeTruthy();
+    expect(screen.queryByText("new 0", { selector: "code" })).toBeNull();
+  });
 });

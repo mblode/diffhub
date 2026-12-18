@@ -10,4 +10,14 @@ export interface Comment {
   body: string;
   tag: CommentTag;
   createdAt: string;
+  /**
+   * Text of the anchored line when the comment was created. Missing for
+   * file-level comments and for comments saved before this was stored.
+   */
+  lineText?: string;
+  /**
+   * Set when comments are read: true once the anchored line differs from
+   * `lineText` or no longer exists. Not persisted.
+   */
+  outdated?: boolean;
 }
