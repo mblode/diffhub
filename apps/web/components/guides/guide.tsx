@@ -1,16 +1,14 @@
+import { formatReviewPrompt } from "@diffhub/diff-core";
+import type { ReviewComment } from "@diffhub/diff-core";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { AuthorByline } from "@/components/shared/author-byline";
 import { FaqSection } from "@/components/shared/faq-section";
 import { ZoneBreadcrumb } from "@/components/shared/zone-breadcrumb";
-import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import type { Faq } from "@/lib/faq";
 import { GUIDES } from "@/lib/guides";
 import type { GuidePath } from "@/lib/guides";
-import { formatReviewPrompt } from "@/lib/review-prompt";
-import type { ReviewComment } from "@/lib/review-prompt";
-import type { Shortcut } from "@/lib/shortcuts";
 
 /**
  * The pieces every guide page shares. The guides are prose whose whole job is
@@ -133,9 +131,8 @@ export const FactTable = ({
 
 /**
  * The prompt "Copy & clear" produces, built by the same `formatReviewPrompt`
- * the landing demo uses. `review-prompt.test.ts` holds that function to the
- * CLI's `exportCommentsAsPrompt`, so an example here cannot show a format the
- * product no longer writes.
+ * the CLI viewer calls, so an example here cannot show a format the product
+ * no longer writes.
  */
 export const PromptExample = ({
   comments,
@@ -145,42 +142,6 @@ export const PromptExample = ({
   <pre className="mt-6 overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-border/60 bg-secondary/50 p-4 font-mono text-muted-foreground text-sm">
     <code>{formatReviewPrompt(comments)}</code>
   </pre>
-);
-
-export const ShortcutTable = ({
-  caption,
-  shortcuts,
-}: {
-  caption: string;
-  shortcuts: readonly Shortcut[];
-}): React.JSX.Element => (
-  <table className="mt-6 w-full text-left text-sm">
-    <caption className="sr-only">{caption}</caption>
-    <thead>
-      <tr className="text-muted-foreground">
-        <th className={`${guideClass.cell} font-medium`} scope="col">
-          Key
-        </th>
-        <th className={`${guideClass.cell} font-medium`} scope="col">
-          What it does
-        </th>
-      </tr>
-    </thead>
-    <tbody>
-      {shortcuts.map((shortcut) => (
-        <tr key={shortcut.label}>
-          <td className={guideClass.cell}>
-            <KbdGroup>
-              {shortcut.keys.map((key) => (
-                <Kbd key={key}>{key}</Kbd>
-              ))}
-            </KbdGroup>
-          </td>
-          <td className={guideClass.cell}>{shortcut.label}</td>
-        </tr>
-      ))}
-    </tbody>
-  </table>
 );
 
 /** The FAQ block. `faqs` must be the same array the page hands `zoneGraph`. */

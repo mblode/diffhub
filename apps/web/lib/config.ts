@@ -2,7 +2,7 @@ export const basePath = "/diffhub";
 
 export const asset = (path: string) => `${basePath}${path}`;
 
-export const siteUrl = `https://blode.co${basePath}`;
+const siteUrl = `https://blode.co${basePath}`;
 
 export const siteConfig = {
   // The brand SERP. Search Console shows `diffhub` ranking but barely clicked,

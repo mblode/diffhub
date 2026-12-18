@@ -63,7 +63,7 @@ const pageIds = (identity: PageIdentity) => ({
  * reference. Change one and the graph points at a node that is not in it,
  * which is a worse defect than the shared-id collision this replaced.
  */
-export const breadcrumbGraph = (
+const breadcrumbGraph = (
   trail: { name: string; url: string }[] = [],
   id: string = schemaId.breadcrumb,
 ) => ({

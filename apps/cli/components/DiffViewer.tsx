@@ -26,7 +26,7 @@ import type { CodeViewHandle } from "@pierre/diffs/react";
 import { useWorkerPool } from "@pierre/diffs/react";
 import { toAnnotationSide } from "@/lib/comment-sides";
 import type { Comment, CommentTag } from "@/lib/comment-types";
-import type { DiffFileStat } from "@/lib/diff-file-stat";
+import type { DiffFileStat } from "@diffhub/diff-core";
 import { CODE_VIEW_LAYOUT, DEFAULT_DIFF_THEMES } from "@diffhub/diff-core";
 import {
   FileDiffHeader,
@@ -402,7 +402,7 @@ const CommentDisplay = ({
   );
 };
 
-export const getDiffSectionId = (file: string): string => `diff-${encodeURIComponent(file)}`;
+const getDiffSectionId = (file: string): string => `diff-${encodeURIComponent(file)}`;
 
 interface CommentTarget {
   file: string;

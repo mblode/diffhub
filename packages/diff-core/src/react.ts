@@ -29,4 +29,3 @@ export {
 } from "./ui/sidebar";
 
 export type { DiffFileStat } from "./lib/diff-file-stat";
-export { isLargeDiffFile } from "./lib/diff-file-stat";

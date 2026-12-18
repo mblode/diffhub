@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDeferred } from "./deferred";
-import type { DiffFileStat } from "./diff-file-stat";
+import type { DiffFileStat } from "@diffhub/diff-core";
 import { resolveRepoFilePath } from "./git-paths";
 import { getConfiguredRepoPath, REPO_POINTER } from "./repo-path";
 
@@ -871,13 +871,6 @@ export const streamDiffPatch = async (
     },
   });
 };
-
-export type { DiffFileStat } from "./diff-file-stat";
-export {
-  LARGE_FILE_CHANGES_THRESHOLD,
-  LARGE_FILE_PATCH_BYTES_THRESHOLD,
-  isLargeDiffFile,
-} from "./diff-file-stat";
 
 interface DiffStatsResult {
   files: DiffFileStat[];

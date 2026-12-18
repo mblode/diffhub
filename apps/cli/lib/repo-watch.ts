@@ -12,7 +12,7 @@ const noop = (): void => undefined;
 
 export type RepoWatchFsEvent = "add" | "addDir" | "change" | "unlink" | "unlinkDir";
 
-export interface RepoWatchChangeEvent {
+interface RepoWatchChangeEvent {
   createdAt: string;
   event: RepoWatchFsEvent;
   id: number;
@@ -21,7 +21,7 @@ export interface RepoWatchChangeEvent {
   type: "change";
 }
 
-export interface RepoWatchErrorEvent {
+interface RepoWatchErrorEvent {
   createdAt: string;
   error: string;
   id: number;

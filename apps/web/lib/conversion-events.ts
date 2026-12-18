@@ -124,14 +124,13 @@ export const captureInstallCommandCopied = (variant: string): void =>
 export const captureDemoOpened = (): void => capture(DEMO_OPENED_EVENT, {});
 
 /** `section` is the section's stable `data-section` id, e.g. "faq". */
-export const captureSectionViewed = (section: string): void =>
-  capture(SECTION_VIEWED_EVENT, { section });
+const captureSectionViewed = (section: string): void => capture(SECTION_VIEWED_EVENT, { section });
 
 /**
  * Landing sections carry `data-section="<id>"`. The value is the `section`
  * property on `section_viewed`, so rename one only on purpose.
  */
-export const SECTION_ATTRIBUTE = "data-section";
+const SECTION_ATTRIBUTE = "data-section";
 
 /** Share of the section, or of the viewport for a tall one, that counts. */
 const SECTION_VISIBLE_SHARE = 0.5;

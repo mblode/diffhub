@@ -14,3 +14,8 @@ pre-commit:
       glob: "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
       run: pnpm exec oxlint --fix {staged_files}
       stage_fixed: true
+    # Whole-repo (about 4 s): an unused export only shows once the last
+    # caller is gone, which is a different file from the one being edited.
+    - name: knip
+      glob: "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,json}"
+      run: pnpm exec knip --no-progress

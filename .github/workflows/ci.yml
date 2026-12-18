@@ -34,6 +34,18 @@ jobs:
       - name: Lint
         run: pnpm run lint
 
+      # Repo-wide and read-only, so it also covers files outside a workspace
+      # (.factory/, root configs) that `turbo format:check` never sees. The
+      # pre-commit hook formats staged files; this catches what skipped it.
+      # Fix: pnpm run fix
+      - name: Format
+        run: pnpm run check
+
+      # Fails on any unused file, export or dependency (knip.json carves out
+      # only the vendored shadcn kits). Fix: delete it, or drop the `export`.
+      - name: Dead code
+        run: pnpm run knip
+
       - name: Type check
         run: pnpm run check-types
 

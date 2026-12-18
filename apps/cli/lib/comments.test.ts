@@ -3,8 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addComment, deleteComment, readComments } from "./comments";
-
-import { exportCommentsAsPrompt } from "./export-comments";
+import { formatReviewPrompt } from "@diffhub/diff-core";
 
 const tempPaths: string[] = [];
 
@@ -76,9 +75,9 @@ describe("review prompt export", () => {
       lineNumber: 12,
       tag: "[must-fix]" as const,
     };
-    const prompt = exportCommentsAsPrompt([
-      { ...common, id: "old", side: "left" },
-      { ...common, id: "new", side: "right" },
+    const prompt = formatReviewPrompt([
+      { ...common, side: "left" },
+      { ...common, side: "right" },
     ]);
     expect(prompt).toContain("[must-fix] **src/save.ts:12** (old side): Keep the validation");
     expect(prompt).toContain("[must-fix] **src/save.ts:12** (new side): Keep the validation");
@@ -86,18 +85,16 @@ describe("review prompt export", () => {
 
   it("keeps file comments free of a misleading line or side", () => {
     expect(
-      exportCommentsAsPrompt([
+      formatReviewPrompt([
         {
           body: "Split this module",
-          createdAt: "2026-09-05",
           file: "src/save.ts",
-          id: "file",
           lineNumber: 0,
           side: "right",
           tag: "",
         },
       ]),
     ).toContain("**src/save.ts**: Split this module");
-    expect(exportCommentsAsPrompt([])).toBe("No comments.");
+    expect(formatReviewPrompt([])).toBe("No comments.");
   });
 });

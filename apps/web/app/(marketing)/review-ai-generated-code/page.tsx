@@ -16,7 +16,7 @@ import { CHANGELOGS, firstDate, latestDate } from "@/lib/changelog";
 import type { Faq } from "@/lib/faq";
 import { guideMetadata, guideUrl } from "@/lib/guide-metadata";
 import { guide } from "@/lib/guides";
-import type { ReviewComment } from "@/lib/review-prompt";
+import type { ReviewComment } from "@diffhub/diff-core";
 import { articleNode, zoneGraph } from "@/lib/schema";
 
 /**
