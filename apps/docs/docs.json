@@ -8,7 +8,7 @@
     "ogImage": "https://blode.co/diffhub/opengraph-image"
   },
   "slug": "diffhub",
-  "description": "Git diff viewer for cmux: review your branch against the detected base branch",
+  "description": "Git diff viewer for cmux and the browser: review code an AI agent wrote on a local branch before you push",
   "navigation": {
     "global": {
       "links": [
