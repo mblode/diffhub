@@ -4,7 +4,9 @@
 [![Node.js 20.11+](https://img.shields.io/badge/node-20.11+-green)](https://nodejs.org)
 [![Bun 1.0.23+](https://img.shields.io/badge/bun-1.0.23+-green)](https://bun.sh)
 
-Git diff viewer for cmux. Opens in a browser split and shows `HEAD` versus the working tree by default (`touched`), with status-bar scopes for merge-base and staged/unstaged views, split/unified diffs, and inline comments. A watcher marks updates; refresh is manual (`r`).
+Git diff viewer for cmux and the browser. Use it to review code an AI agent wrote on a local branch before you push, then copy your comments back to Claude Code, Codex, Cursor or any other agent as one prompt.
+
+Run `diffhub cmux` for a cmux browser split, or `diffhub` for a normal browser tab. It shows `HEAD` versus the working tree by default (`touched`), with status-bar scopes for merge-base and staged/unstaged views, split/unified diffs, and inline comments. A watcher marks updates; refresh is manual (`r`).
 
 ## Install
 
@@ -17,6 +19,8 @@ Or run without installing:
 ```bash
 npx diffhub
 ```
+
+Not sure it fits? See [when to use DiffHub, difit or a GitHub pull request](https://github.com/mblode/diffhub#when-to-use-diffhub-difit-or-a-github-pull-request).
 
 ## Usage
 

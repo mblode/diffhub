@@ -1,12 +1,16 @@
 {
   "name": "diffhub",
   "version": "1.0.1",
-  "description": "Git diff viewer for cmux: review your branch in a browser split",
+  "description": "Git diff viewer for cmux and the browser: review code an AI agent wrote on a local branch before you push",
   "keywords": [
     "ai",
+    "ai-agents",
+    "claude-code",
     "cli",
     "cmux",
     "code-review",
+    "codex",
+    "cursor",
     "diff",
     "diff-viewer",
     "git",
@@ -15,11 +19,15 @@
     "pr"
   ],
   "homepage": "https://blode.co/diffhub",
+  "bugs": {
+    "url": "https://github.com/mblode/diffhub/issues"
+  },
   "license": "MIT",
   "author": "Matthew Blode <m@blode.co> (https://blode.co)",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mblode/diffhub"
+    "url": "git+https://github.com/mblode/diffhub.git",
+    "directory": "apps/cli"
   },
   "bin": {
     "diffhub": "./bin/diffhub.mjs"

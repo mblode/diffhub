@@ -99,7 +99,7 @@ export default function HomePage(): React.JSX.Element {
                 align="center"
               />
             }
-            description="For people running coding agents in cmux: review the whole branch, comment on any line, then copy every note into the agent’s next prompt."
+            description="DiffHub is a cmux git diff viewer for code an AI agent wrote on a local branch. It works in any browser too. Comment on any line, then copy every note into the agent’s next prompt."
             title="Review agent code in cmux"
           >
             <ReviewDemo />

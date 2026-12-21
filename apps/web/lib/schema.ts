@@ -114,6 +114,7 @@ const softwareNode = {
   // ratings this node just refused.
   isAccessibleForFree: true,
   isPartOf: { "@id": schemaId.website },
+  license: "https://opensource.org/license/mit",
   name: siteConfig.name,
   image: `${siteConfig.url}/opengraph-image`,
   offers: {
@@ -127,6 +128,7 @@ const softwareNode = {
   },
   operatingSystem: "macOS, Linux, Windows",
   publisher: { "@id": schemaId.organization },
+  sameAs: [siteConfig.links.github, siteConfig.links.npm],
   ...(process.env.DIFFHUB_VERSION ? { softwareVersion: process.env.DIFFHUB_VERSION } : {}),
   url: siteConfig.url,
 };
