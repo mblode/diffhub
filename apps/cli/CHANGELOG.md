@@ -1,5 +1,34 @@
 # diffhub
 
+## 1.1.0
+
+### Minor Changes
+
+- 374774c: Mark comments outdated when their code changes, and name skipped nested repositories.
+
+  - A new comment stores the text of the line it is anchored to, read from the side the diff showed: for its scope, the merge base, `HEAD`, the index or the working tree. It also stores that view (the scope, and the base branch for "all" and "committed"). When comments are read, the view's sides are resolved again, and a comment whose line now differs or no longer exists is marked `outdated`. The viewer shows an "Outdated" badge and the original line. Comments are not re-anchored, and comments saved before this change are never marked outdated. `POST /api/comments` takes an optional `scope`, which defaults to `touched` as `/api/diff` does.
+  - A nested repository (a folder with its own `.git`) is still left out of the diff, but `/api/files` now returns it in `skippedNestedRepos` and the viewer shows a notice naming it.
+
+### Patch Changes
+
+- baec09e: Fix three bugs found by new property and random-repository tests:
+
+  - A new untracked file's line count skipped added lines that start with `++` (for example `++i;`).
+  - A file with no content lines (an empty file, a mode-only change or a binary file) inside a folder whose path contains ` b/` was shown under a wrong name, so it no longer matched the file list.
+  - A multi-line comment could break the copied review prompt: a line such as `- **x.ts:3**: ...` read as another comment, and a blank line ended the list. Continuation lines are now indented under their comment.
+
+  Comments with a negative or fractional line number are now rejected.
+
+  Discarding a file now treats its name literally. Before, git read a name such as `[a].txt` as a glob, so discarding it could revert `a.txt` instead.
+
+  The local server now refuses write requests (POST, DELETE and others) whose `Origin` is another site, so a web page open in the same browser can no longer discard changes or edit comments.
+
+  The local server also refuses any request whose Host is not localhost, 127.0.0.1 or [::1], which blocks DNS rebinding: a site whose name re-resolves to 127.0.0.1 can no longer read the diff or change anything.
+
+- baec09e: Remove the unused per-file patch split. It found files with a regex over `diff --git` headers, which dropped files whose names git quotes (non-ASCII names, names with quotes) and mis-keyed paths containing ` b/`. Nothing read the result, so the diff snapshot no longer stores it. A new test checks that the file list and the streamed diff name the same files for those cases.
+- eaa87e0: Upgrade Next.js from 16.4.2 to 16.5.3, the patched release in the same major, for the Next.js security advisories that affect 16.0.0 to 16.4.4.
+- 9b6877a: Say plainly in the README and npm metadata that DiffHub is for reviewing code an AI agent wrote on a local branch, in cmux or any browser. Add keywords, the issues link and the package directory.
+
 ## 1.0.1
 
 ### Patch Changes

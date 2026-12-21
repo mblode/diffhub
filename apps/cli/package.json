@@ -1,6 +1,6 @@
 {
   "name": "diffhub",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Git diff viewer for cmux and the browser: review code an AI agent wrote on a local branch before you push",
   "keywords": [
     "ai",
