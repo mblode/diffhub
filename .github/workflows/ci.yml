@@ -58,6 +58,12 @@ jobs:
       - name: Build
         run: pnpm run build
 
+      # The npm package is a flattened copy of the traced server. Two versions
+      # of one dependency cannot be flattened, and without this step that only
+      # shows up when a release tries to publish.
+      - name: Package the CLI
+        run: pnpm --filter diffhub run prepare:standalone
+
       # Browser e2e for the marketing site (instant navigation, real 404s).
       # It rebuilds with the testing API exposed, which `Build` leaves off.
       - name: Install Chromium
