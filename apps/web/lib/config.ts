@@ -9,7 +9,7 @@ export const siteConfig = {
   // so the title says what the thing is in plain words before anything else,
   // and the description names the loop and the agents people search with.
   description:
-    "DiffHub opens your git diff in a local browser tab or cmux split. Comment on any line, then paste every note back into Claude Code, Codex or Cursor.",
+    "Review code an AI agent wrote on a local branch. DiffHub opens the git diff in cmux or your browser. Paste your notes back into Claude Code, Codex or Cursor.",
   links: {
     author: "https://blode.co",
     // Routed through next/link, which applies the basePath itself.
