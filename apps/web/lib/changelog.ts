@@ -76,6 +76,11 @@ export const CHANGELOGS = {
   "/cmux-git-diff": [
     {
       change:
+        "Rechecked cmux against its release notes and the v0.65.2.2 source. Added a section on the built-in viewer: viewed files, the file filter and the source flags. Corrected the command to `cmux diff --branch`, since bare `cmux diff` reads piped input, and the claim that you have to reopen the viewer, which has a Refresh menu item.",
+      date: "2026-12-24",
+    },
+    {
+      change:
         "Rechecked every cmux claim against cmux v0.64.25 and corrected two version numbers. Added a table for choosing between the three options, the refresh behaviour of each alternative, which viewers highlight syntax, and answers on cmux-hub, cmux’s file viewer and privacy. Folded the options and alternatives into one table and cut the keyboard shortcuts, prompt example and setup detail the docs already cover.",
       date: "2026-10-01",
     },
@@ -126,6 +131,11 @@ export const CHANGELOGS = {
     },
   ],
   "/review-ai-generated-code": [
+    {
+      change:
+        "Added diffle and Difftray to the comparison, with what each does that DiffHub does not. Reread hunk, revdiff and cmux, corrected hunk now that it has a browser mode, reread the npm figures for diffhub 1.1.0, and removed the inline render limit, which the viewer no longer has.",
+      date: "2026-12-24",
+    },
     {
       change:
         "Rebuilt around what to check in AI-generated code and where an AI code reviewer helps. Retitled, added a checklist and two FAQ answers, re-read the npm figures for diffhub 1.0.0, and corrected the prompt example to the format the CLI writes, which names the diff side. Removed the claim that comments carry a tag you pick: the viewer has no tag picker.",

@@ -53,16 +53,18 @@ const entry = guide("/cmux-git-diff");
 const url = guideUrl(entry);
 
 /**
- * Version-bound claims, checked against cmux's GitHub releases and issues.
- * Re-check before editing: #7101 and #7102 are the claims most likely to go
- * stale, and PR #7134 would close the second.
+ * Version-bound claims, checked against cmux's release notes, its issues and
+ * the source at this tag (`diffSubcommandUsage` for the flags, the options menu
+ * in webviews/src/App.tsx for Refresh). Not checked by running the app, and the
+ * page says so. Re-check before editing: #7101 and #7102 are the claims most
+ * likely to go stale, and PR #7134 would close the second.
  */
-const CMUX_VERSION = "v0.64.25";
+const CMUX_VERSION = "v0.65.2.2";
 
 /** The date the cmux versions, issue states and alternatives were last read. */
-const CHECKED = "2026-10-01";
+const CHECKED = "2026-12-24";
 /** `CHECKED` as prose. ISO stays in the constant and in `<time>`. */
-const CHECKED_LABEL = "1 October 2026";
+const CHECKED_LABEL = "24 December 2026";
 
 const CHANGELOG = CHANGELOGS[entry.path];
 const publishedAt = firstDate(CHANGELOG) || CHECKED;
@@ -89,7 +91,7 @@ const faqs: Faq[] = [
   },
   {
     answer:
-      "Yes. `cmux open <file>` opens a file in a cmux preview tab, and Markdown files in a Markdown preview. It shows one file, not what changed, so for a diff use `cmux diff` or DiffHub.",
+      "Yes. `cmux open <file>` opens a file in a cmux preview tab, and Markdown files in a Markdown preview. It shows one file, not what changed, so for a diff use `cmux diff --branch` or DiffHub.",
     question: "Does cmux have a file viewer?",
   },
   {
@@ -141,8 +143,8 @@ const pageJsonLd = zoneGraph({
 const viewers = [
   {
     name: "cmux diff",
-    updates: "No, reopen it",
-    when: "You want a quick look and nothing to install.",
+    updates: "No, you refresh",
+    when: "You want nothing to install, and a mark on each file you’ve viewed.",
   },
   { name: "git diff main...HEAD", updates: "No", when: "You have one question about the branch." },
   {
@@ -204,7 +206,7 @@ export default function CmuxGitDiffPage(): React.JSX.Element {
       <GuideArticle crumb={title} heading={title} updatedAt={updatedAt}>
         {/* The answer block: the first extractable passage answers the h1. */}
         <p className={lead}>
-          Run <code className={code}>cmux diff</code> for a quick look, or{" "}
+          Run <code className={code}>cmux diff --branch</code> for a quick look, or{" "}
           <code className={code}>git diff main...HEAD</code> in a pane for one question. While an
           agent is still editing the branch, run DiffHub: it opens in a split, notices each edit and
           refreshes when you say.
@@ -268,15 +270,41 @@ export default function CmuxGitDiffPage(): React.JSX.Element {
           </table>
         </TableScroll>
 
+        <h2 className={heading}>What can the built-in cmux diff viewer do?</h2>
+        <p className={body}>
+          It shows your branch in a cmux split with syntax highlighting. You can comment on lines
+          and mark files as viewed. Run <code className={code}>cmux diff --branch</code> to compare
+          with the merge base, or swap in <code className={code}>--unstaged</code>,{" "}
+          <code className={code}>--staged</code> or <code className={code}>--last-turn</code> for
+          the agent&rsquo;s latest turn. Without one of those flags it expects a patch file or piped
+          input.
+        </p>
+        <p className={body}>
+          Viewed files arrived in v0.65.0 on 5 October 2026. A file that changes after you view it
+          is marked &ldquo;Changed since viewed&rdquo;. The same release added a file filter and
+          collapses generated files and large diffs. DiffHub has no viewed marks, so use{" "}
+          <code className={code}>cmux diff</code> if you read a branch over several sittings.
+        </p>
+        <p className={body}>
+          This comes from cmux&rsquo;s{" "}
+          <a
+            className={link}
+            href="https://github.com/manaflow-ai/cmux/blob/main/CHANGELOG.md"
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            release notes
+          </a>{" "}
+          and its {CMUX_VERSION} source, read on {CHECKED_LABEL}. It isn&rsquo;t a hands-on test.
+        </p>
+
         <h2 className={heading}>Why doesn&rsquo;t cmux diff refresh while you edit?</h2>
         <p className={body}>
-          It doesn&rsquo;t watch the filesystem yet. <code className={code}>cmux diff</code> arrived
-          in v0.64.11 with a base-branch picker, syntax highlighting,{" "}
-          <code className={code}>⌘F</code> search and review comments, but checking a fix still
-          means reopening it. Live reload is {cmuxLink(7101)}, and choosing the pane it opens in is{" "}
-          {cmuxLink(7102)}, which {cmuxLink(7134, "pull")} would fix with a{" "}
-          <code className={code}>--here</code> flag. All three were open on {CHECKED_LABEL}, in
-          cmux&nbsp;{CMUX_VERSION}.
+          It doesn&rsquo;t watch your files yet. To check a fix, choose Refresh from the
+          viewer&rsquo;s options menu. Live reload is {cmuxLink(7101)}, and choosing the pane it
+          opens in is {cmuxLink(7102)}, which {cmuxLink(7134, "pull")} would fix with a{" "}
+          <code className={code}>--here</code> flag. All three were still open on {CHECKED_LABEL},
+          when {CMUX_VERSION} was the latest release.
         </p>
         <p className={body}>
           Once cmux closes #7101, its built-in diff may be all you need. Until then I keep DiffHub

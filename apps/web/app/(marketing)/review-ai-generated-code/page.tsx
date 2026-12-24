@@ -44,15 +44,16 @@ const publishedAt = firstDate(CHANGELOG);
 const updatedAt = latestDate(CHANGELOG);
 
 /**
- * Competitor claims (hunk, revdiff, the cmux issue) are quoted from the
- * projects' own pages and were read on this date. An inaccurate claim about a
- * named project is worse than none: re-fetch those sources before editing the
- * table or the paragraph under it, and move this date if they moved.
+ * Competitor claims (diffle 0.5.7, Difftray 0.0.21, hunk, revdiff, the cmux
+ * issue) come from the projects' own pages and were read on this date. An
+ * inaccurate claim about a named project is worse than none: re-fetch those
+ * sources before editing the table or the paragraphs under it, and move this
+ * date if they moved.
  */
-const TOOLS_CHECKED = "2026-08-10";
+const TOOLS_CHECKED = "24 December 2026";
 
-/** The npm figures were read from the registry on this date, for diffhub 1.0.0. */
-const NPM_CHECKED = "2026-09-22";
+/** The npm figures were read from the registry on this date, for diffhub 1.1.0. */
+const NPM_CHECKED = "2026-12-24";
 
 export const metadata: Metadata = guideMetadata(entry);
 
@@ -98,6 +99,20 @@ const checks = [
  */
 const tools = [
   {
+    href: "https://diffle.app",
+    name: "diffle",
+    verdict:
+      "Best if you want to jump to definitions and callers from the diff, or send your comments to a GitHub pull request.",
+    where: "Browser tab on macOS, Linux or Windows",
+  },
+  {
+    href: "https://github.com/prof18/difftray",
+    name: "Difftray",
+    verdict:
+      "Best if you review several repositories and need to know which files changed after you read them.",
+    where: "macOS app",
+  },
+  {
     href: "https://github.com/umputun/revdiff",
     name: "revdiff",
     verdict: "Best if you want the annotations piped straight into Claude Code or Codex.",
@@ -106,13 +121,14 @@ const tools = [
   {
     href: "https://hunk.dev",
     name: "hunk",
-    verdict: "Best if you want agent notes rendered inline and never leave the terminal.",
-    where: "Terminal, npm or Homebrew",
+    verdict: "Best if you want agent notes rendered inline in the terminal.",
+    where: "Terminal or browser tab",
   },
   {
-    href: "https://cmux.com/docs/api",
+    href: "https://cmux.com/docs/changelog",
     name: "cmux diff",
-    verdict: "Best for a quick pass. Already installed, costs nothing, no watch yet.",
+    verdict:
+      "Best if you already use cmux and want nothing to install. Marks the files you’ve viewed, but doesn’t refresh by itself.",
     where: "cmux pane",
   },
   {
@@ -155,12 +171,12 @@ const facts = [
   {
     label: "Published package",
     source: `npm registry, read ${NPM_CHECKED}`,
-    value: "diffhub 1.0.0",
+    value: "diffhub 1.1.0",
   },
   {
     label: "Install cost",
     source: "npm registry, dist.unpackedSize",
-    value: "35.6 MB unpacked, 1,829 files",
+    value: "32.3 MB unpacked, 1,756 files",
   },
   {
     label: "Runtime floor",
@@ -168,11 +184,6 @@ const facts = [
     value: "Node 20.11, or Bun 1.0.23",
   },
   { label: "Listens on", source: "apps/cli/bin/diffhub.mjs", value: "127.0.0.1, port 2047" },
-  {
-    label: "Inline render ceiling, per file",
-    source: "apps/cli/lib/diff-file-stat.ts",
-    value: "500 changed lines, or 500,000 bytes of patch",
-  },
   {
     label: "Comment store",
     source: "apps/cli/lib/comments.ts",
@@ -182,10 +193,9 @@ const facts = [
 
 const limits = [
   "It generates no findings. If you want a model to review the code for you, that’s an AI code review tool, a different category.",
-  "It’s 35.6 MB unpacked against revdiff’s single Go binary. If install weight matters to you, that’s a real reason to pick something else.",
+  "It’s 32.3 MB unpacked against revdiff’s single Go binary. If install weight matters to you, that’s a real reason to pick something else.",
   "It needs Node 20.11 or Bun 1.0.23 on the machine. There’s no standalone binary.",
   "cmux mode is macOS only and expects cmux.app at /Applications/cmux.app. Everywhere else, it’s an ordinary browser tab.",
-  "A file with 500 or more changed lines, or 500,000 bytes of patch, isn’t rendered inline. Generated lockfiles and vendored bundles hit this constantly.",
 ];
 
 /**
@@ -216,7 +226,7 @@ const faqs: Faq[] = [
     question: "Is it safe to review private code this way?",
   },
   {
-    answer: `revdiff, hunk and DiffHub are MIT licensed and free. \`cmux diff\` ships with cmux. \`git diff\` is git. Licences read from the projects’ own pages on ${TOOLS_CHECKED}.`,
+    answer: `Yes, on your computer. revdiff, hunk and DiffHub are MIT licensed. diffle and Difftray are Apache 2.0. Difftray’s phone app is free for one project and paid beyond that. \`cmux diff\` ships with cmux, and \`git diff\` with git. Licences read from the projects’ own pages on ${TOOLS_CHECKED}.`,
     question: "Are these diff tools free?",
   },
 ];
@@ -327,8 +337,8 @@ export default function ReviewAiGeneratedCodePage(): React.JSX.Element {
 
         <h2 className={heading}>Where should you read an agent’s diff?</h2>
         <p className={body}>
-          Wherever you’re going to act on it. Four of the five options below are terminal-shaped and
-          one isn’t, and that difference matters more than how any of them renders a diff.
+          Wherever you’re going to act on it. Some of these seven stay in the terminal and others
+          open a browser tab or a Mac app. Choose that first, then look at what each does best.
         </p>
         <TableScroll label="Diff viewers for agent-written code">
           <table className="w-full text-left text-sm">
@@ -362,10 +372,18 @@ export default function ReviewAiGeneratedCodePage(): React.JSX.Element {
           </table>
         </TableScroll>
         <p className={body}>
-          hunk describes itself as “Terminal diffs for humans &amp; agents” and ships a watch mode,
-          so on the refresh question it and DiffHub agree. They disagree about the terminal. revdiff
-          is “a TUI for reviewing diffs, files, and documents with inline annotations”. Both are MIT
-          licensed and free. Both quotes are from their own pages, read {TOOLS_CHECKED}.
+          diffle and Difftray are the closest to DiffHub, and each does things DiffHub doesn’t.
+          diffle uses the language servers you already have, so you can look up a definition or
+          every caller without leaving the diff. Difftray clears a file’s reviewed mark when its
+          diff changes, and you can review from a phone. DiffHub has no code navigation and no
+          reviewed marks. Pick it when you want a cmux split from one command, or a diff that stays
+          still until you refresh.
+        </p>
+        <p className={body}>
+          hunk describes itself as “Terminal diffs for humans &amp; agents”. Its watch mode reloads
+          the diff as files change, where DiffHub tells you and waits. revdiff is a “TUI for
+          reviewing diffs, files, and documents with inline annotations”. All of this comes from
+          each project’s own pages, read on {TOOLS_CHECKED}.
         </p>
         <p className={body}>
           cmux users have asked for the refresh too: issue{" "}
@@ -378,7 +396,7 @@ export default function ReviewAiGeneratedCodePage(): React.JSX.Element {
             #7101
           </a>{" "}
           requests live reload for <code className={code}>cmux diff</code> and names watching an
-          agent’s file changes as the reason. It was open on {TOOLS_CHECKED}.
+          agent’s file changes as the reason. It was still open on {TOOLS_CHECKED}.
         </p>
 
         <h2 className={heading}>How do you hand review notes back to the agent?</h2>
@@ -408,8 +426,9 @@ export default function ReviewAiGeneratedCodePage(): React.JSX.Element {
         </p>
         <p className={body}>
           The other tools do this too. revdiff writes structured annotations to stdout when you quit
-          and ships plugins for Claude Code and Codex. hunk renders agent notes inline. The loop
-          matters more than the tool.{" "}
+          and ships plugins for Claude Code and Codex. hunk renders agent notes inline. With diffle
+          and Difftray the agent can read your comments from the command line and write back, so
+          there’s nothing to paste. The loop matters more than the tool.{" "}
           <Link className={link} href="/agent-diff">
             Reviewing any agent’s diff
           </Link>{" "}
