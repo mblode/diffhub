@@ -62,7 +62,7 @@ export const GUIDES = [
     path: "/review-ai-generated-code",
     pitch: "What to check that tests and AI reviewers miss.",
     summary:
-      "A checklist for reviewing code an AI agent wrote, where an AI code reviewer helps and where it can't, and five places to read the diff compared, with stated limits.",
+      "A checklist for reviewing code an AI agent wrote, where an AI code reviewer helps and where it can't, and seven places to read the diff compared, diffle and Difftray included, with stated limits.",
     title: "How to review AI-generated code before you merge it",
   },
   {
@@ -95,7 +95,7 @@ export const GUIDES = [
     path: "/cmux-git-diff",
     pitch: "Three ways to review a branch in cmux.",
     summary:
-      "Which cmux diff viewer to use and when: what the built-in cmux diff does, why it does not refresh yet, how to install and drive DiffHub in a cmux split, and how cmux-hub, cmux-git-diff, cmux-diff and revdiff compare.",
+      "Which cmux diff viewer to use and when: what the built-in cmux diff does, why it does not refresh by itself yet, how to install and drive DiffHub in a cmux split, and how cmux-hub, cmux-git-diff, cmux-diff and revdiff compare.",
     title: "cmux diff viewer: three ways to review a branch",
   },
 ] as const satisfies readonly Guide[];
