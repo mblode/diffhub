@@ -122,7 +122,7 @@ const tools = [
     href: "https://hunk.dev",
     name: "hunk",
     verdict: "Best if you want agent notes rendered inline in the terminal.",
-    where: "Terminal, or a browser tab with --web",
+    where: "Terminal or browser tab",
   },
   {
     href: "https://cmux.com/docs/changelog",
